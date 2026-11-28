@@ -1,0 +1,3592 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Construction aggregates are separate from the retained NTOP telecom workflow.
+model CpeOpportunity {
+  id String @id @default(cuid())
+  code String @unique @db.VarChar(40)
+  name String @db.VarChar(255)
+  customer String @db.VarChar(255)
+  sector String @db.VarChar(100)
+  workType String @db.VarChar(100)
+  organizationUnitId String @db.VarChar(191)
+  ownerId String @db.VarChar(191)
+  estimatorId String? @db.VarChar(191)
+  location String @db.VarChar(255)
+  unit String @db.VarChar(40)
+  quantity Decimal @db.Decimal(19,4)
+  cost Decimal @db.Decimal(19,4)
+  bid Decimal @db.Decimal(19,4)
+  margin Decimal @db.Decimal(9,4)
+  stage String @db.VarChar(64)
+  status String @db.VarChar(64)
+  dueAt DateTime?
+  technicalNotes String? @db.Text
+  contractNotes String? @db.Text
+  winner String? @db.VarChar(255)
+  winnerPrice Decimal? @db.Decimal(19,4)
+  lossReason String? @db.VarChar(255)
+  resultNotes String? @db.Text
+  reviewedById String? @db.VarChar(191)
+  reviewedAt DateTime?
+  version Int @default(1)
+  items CpeBoqItem[]
+  rfqs CpeRfq[]
+  project CpeProject?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([organizationUnitId, status, updatedAt, id])
+  @@index([organizationUnitId, workType, sector])
+}
+
+model CpeBoqItem {
+  id String @id @default(cuid())
+  opportunityId String
+  opportunity CpeOpportunity @relation(fields:[opportunityId], references:[id], onDelete:Restrict)
+  category String @db.VarChar(100)
+  code String @db.VarChar(64)
+  description String @db.VarChar(500)
+  unit String @db.VarChar(40)
+  quantity Decimal @db.Decimal(19,4)
+  material Decimal @db.Decimal(19,4)
+  labor Decimal @db.Decimal(19,4)
+  source String @db.VarChar(255)
+  catalogId String?
+  catalog CpeCatalogItem? @relation(fields:[catalogId], references:[id], onDelete:Restrict)
+  @@index([opportunityId, category, id])
+  @@index([catalogId])
+}
+
+model CpeCatalogItem {
+  id String @id @default(cuid())
+  code String @unique @db.VarChar(64)
+  name String @db.VarChar(255)
+  category String @db.VarChar(100)
+  unit String @db.VarChar(40)
+  price Decimal @db.Decimal(19,4)
+  forecastPercent Decimal @db.Decimal(9,4)
+  volatility String @db.VarChar(40)
+  source String @db.VarChar(255)
+  organizationUnitId String @db.VarChar(191)
+  version Int @default(1)
+  prices CpePriceHistory[]
+  boqItems CpeBoqItem[]
+  updatedAt DateTime @updatedAt
+  @@index([organizationUnitId, category, name])
+}
+
+model CpePriceHistory {
+  id String @id @default(cuid())
+  catalogId String
+  catalog CpeCatalogItem @relation(fields:[catalogId], references:[id], onDelete:Restrict)
+  price Decimal @db.Decimal(19,4)
+  source String @db.VarChar(255)
+  actorId String @db.VarChar(191)
+  vendorId String? @db.VarChar(191)
+  recordedAt DateTime @default(now())
+  @@index([catalogId, recordedAt])
+}
+
+model CpeVendor {
+  id String @id @default(cuid())
+  code String @unique @db.VarChar(40)
+  name String @db.VarChar(255)
+  workType String @db.VarChar(100)
+  organizationUnitId String @db.VarChar(191)
+  scores Json
+  score Decimal? @db.Decimal(9,4)
+  grade String? @db.VarChar(40)
+  suspended Boolean @default(false)
+  version Int @default(1)
+  quotes CpeVendorQuote[]
+  updatedAt DateTime @updatedAt
+  @@index([organizationUnitId, workType, name])
+}
+
+model CpeRfq {
+  id String @id @default(cuid())
+  code String @unique @db.VarChar(40)
+  opportunityId String
+  opportunity CpeOpportunity @relation(fields:[opportunityId], references:[id], onDelete:Restrict)
+  name String @db.VarChar(255)
+  category String @db.VarChar(100)
+  budget Decimal @db.Decimal(19,4)
+  needAt DateTime
+  documents Json
+  status String @db.VarChar(64)
+  awardedQuoteId String? @unique
+  poNumber String? @unique @db.VarChar(40)
+  version Int @default(1)
+  quotes CpeVendorQuote[]
+  createdAt DateTime @default(now())
+  @@unique([opportunityId, category])
+  @@index([opportunityId, status, id])
+}
+
+model CpeVendorQuote {
+  id String @id @default(cuid())
+  rfqId String
+  rfq CpeRfq @relation(fields:[rfqId], references:[id], onDelete:Restrict)
+  vendorId String
+  vendor CpeVendor @relation(fields:[vendorId], references:[id], onDelete:Restrict)
+  price Decimal @db.Decimal(19,4)
+  days Int
+  paymentTerms String @db.VarChar(255)
+  validityDays Int
+  notes String? @db.VarChar(1000)
+  createdAt DateTime @default(now())
+  @@unique([rfqId, vendorId])
+}
+
+model CpeProject {
+  id String @id @default(cuid())
+  code String @unique @db.VarChar(40)
+  opportunityId String @unique
+  opportunity CpeOpportunity @relation(fields:[opportunityId], references:[id], onDelete:Restrict)
+  contractNumber String @db.VarChar(100)
+  contractValue Decimal @db.Decimal(19,4)
+  budget Decimal @db.Decimal(19,4)
+  pmId String @db.VarChar(191)
+  startAt DateTime
+  durationMonths Int
+  status String @db.VarChar(64)
+  risks String? @db.Text
+  actualCategories Json?
+  closedAt DateTime?
+  version Int @default(1)
+  months CpeProjectMonth[]
+  financeEntries CpeFinanceEntry[]
+  @@index([pmId, status, id])
+}
+
+model CpeProjectMonth {
+  id String @id @default(cuid())
+  projectId String
+  project CpeProject @relation(fields:[projectId], references:[id], onDelete:Restrict)
+  month Int
+  plannedPercent Decimal @db.Decimal(9,4)
+  actualPercent Decimal? @db.Decimal(9,4)
+  cashIn Decimal @default(0) @db.Decimal(19,4)
+  cashOut Decimal @default(0) @db.Decimal(19,4)
+  forecastIn Decimal @default(0) @db.Decimal(19,4)
+  forecastOut Decimal @default(0) @db.Decimal(19,4)
+  poPayments Json
+  paidPo Decimal @default(0) @db.Decimal(19,4)
+  @@unique([projectId, month])
+}
+
+model CpeMasterData {
+  id String @id @default(cuid())
+  organizationUnitId String @unique @db.VarChar(191)
+  configuration Json
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+model CpeImprovement {
+  id String @id @default(cuid())
+  organizationUnitId String @db.VarChar(191)
+  title String @db.VarChar(255)
+  reason String @db.VarChar(1000)
+  expectedEffect String @db.VarChar(1000)
+  proposedConfiguration Json
+  masterVersion Int
+  createdById String @db.VarChar(191)
+  decidedById String? @db.VarChar(191)
+  status String @db.VarChar(64)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  @@index([organizationUnitId, status, id])
+}
+
+model CpeCommandReceipt {
+  id String @id @default(cuid())
+  actorId String @db.VarChar(191)
+  requestId String @db.VarChar(64)
+  fingerprint String @db.Char(64)
+  resultId String @db.VarChar(191)
+  createdAt DateTime @default(now())
+  @@unique([actorId, requestId])
+}
+
+enum Role {
+  ADMIN
+  SALES
+  VIEWER
+}
+
+enum LoginOutcome {
+  SUCCESS
+  INVALID_CREDENTIALS
+  DISABLED
+}
+
+enum CustomerType {
+  B2G
+  B2B
+}
+
+enum CustomerStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+  BLACKLISTED
+  CLOSED
+}
+
+enum OpportunityStage {
+  QUALIFY
+  DISCOVER
+  SOLUTION
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+  CANCELLED
+  EXPIRED
+}
+
+enum ForecastCategory {
+  COMMIT
+  BEST_CASE
+  PIPELINE
+  OMITTED
+}
+
+enum FiscalPeriodType {
+  MONTH
+  QUARTER
+  YEAR
+}
+
+enum SalesTargetStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum RevenueType {
+  TOTAL_REVENUE
+  ONE_TIME_REVENUE
+  MONTHLY_RECURRING_REVENUE
+  ANNUAL_RECURRING_REVENUE
+  TOTAL_CONTRACT_VALUE
+  GROSS_PROFIT
+}
+
+enum QuoteVersionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  RETURNED
+  SENT
+  ACCEPTED
+  SUPERSEDED
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  PENDING_ESCALATION
+  APPROVED
+  REJECTED
+  RETURNED
+  CANCELLED
+  EXPIRED
+  SUPERSEDED
+}
+
+enum ApprovalStepStatus {
+  WAITING
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+  DELEGATED
+  ESCALATED
+  SKIPPED
+}
+
+enum SalesApproach {
+  DIRECT
+  PARTNER
+  DISPLACE
+}
+
+enum LeadSource {
+  IMPORT
+  WEBSITE
+  EVENT
+  PARTNER
+  REFERRAL
+  EXISTING_CUSTOMER
+  MARKETING_CAMPAIGN
+  API
+  GOVERNMENT_TENDER
+}
+
+enum LeadStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  QUALIFIED
+  NURTURING
+  CONVERTED
+  DISQUALIFIED
+  INVALID
+  DUPLICATE
+  NOT_INTERESTED
+  NO_BUDGET
+  ARCHIVED
+}
+
+enum LeadType {
+  CORPORATE
+  GOVERNMENT
+  SME
+  PARTNER
+}
+
+enum LeadPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum LeadTemperature {
+  COLD
+  WARM
+  HOT
+}
+
+enum LeadAssignmentStrategy {
+  OWNER
+  ROUND_ROBIN
+}
+
+enum ActivityType {
+  CALL
+  PHONE_CALL
+  EMAIL
+  LINE
+  MEETING
+  SITE_VISIT
+  CUSTOMER_VISIT
+  ONLINE_MEETING
+  VIDEO_CONFERENCE
+  DEMO
+  PRESENTATION
+  NOTE
+  FOLLOW_UP
+  TASK
+  DOCUMENT_REQUEST
+  OTHER
+}
+
+enum ProspectStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  INTERESTED
+  QUALIFYING
+  QUALIFIED
+  NOT_INTERESTED
+  UNREACHABLE
+  LOST
+  CONVERTED
+  ARCHIVED
+}
+
+enum ProspectSource {
+  MANUAL
+  WEBSITE
+  LINE_OA
+  CALL_CENTER
+  WALK_IN
+  EVENT
+  PARTNER
+  REFERRAL
+  EXISTING_CUSTOMER
+  TENDER
+  GOVERNMENT_PROJECT
+  WEB_SCRAPER
+  COMPANY_REGISTRY
+  IMPORT
+  OTHER
+}
+
+enum ProspectHeatLevel {
+  HOT
+  WARM
+  COLD
+}
+
+enum ProspectEnrichmentStatus {
+  NOT_REQUESTED
+  QUEUED
+  PROCESSING
+  READY
+  CONFIRMED
+  REJECTED
+  FAILED
+}
+
+enum ProspectContactChannel {
+  PHONE
+  MOBILE
+  EMAIL
+  LINE
+  MEETING
+  OTHER
+}
+
+enum ProspectImportRowStatus {
+  VALID
+  WARNING
+  DUPLICATE
+  ERROR
+  IMPORTED
+}
+
+enum ProspectImportBatchStatus {
+  PREVIEWED
+  PROCESSING
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+enum QuoteStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SENT
+  ACCEPTED
+  EXPIRED
+}
+
+enum CoverageStatus {
+  DRAFT
+  REQUESTED
+  CONFIRMED
+  UNAVAILABLE
+  RETURNED
+}
+
+enum InternalOrderStatus {
+  DRAFT
+  READY_FOR_HANDOFF
+  SENT
+  ACKNOWLEDGED
+  RETURNED
+  COMPLETED
+}
+
+enum AiJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum AiOutputStatus {
+  DRAFT
+  CONFIRMED
+  REJECTED
+  ABANDONED
+}
+
+enum AiSafetyResult {
+  PASSED
+  REJECTED
+  REVIEW_REQUIRED
+}
+
+enum AiConfidenceBand {
+  LOW
+  MEDIUM
+  HIGH
+  UNKNOWN
+}
+
+enum AiFeedbackRating {
+  HELPFUL
+  INCORRECT
+  UNSAFE
+}
+
+model User {
+  id                              String                             @id @default(cuid())
+  email                           String                             @unique
+  name                            String
+  passwordHash                    String
+  role                            Role                               @default(SALES)
+  active                          Boolean                            @default(true)
+  apiKeyHash                      String?                            @unique @db.Char(64)
+  apiKeyPrefix                    String?                            @unique @db.VarChar(32)
+  apiKeyCreatedAt                 DateTime?
+  ownedCustomers                  Customer[]                         @relation("CustomerOwner")
+  ownedCustomerIncidents          CustomerIncident[]                 @relation("CustomerIncidentOwner")
+  ownedDeals                      Opportunity[]                      @relation("OpportunityOwner")
+  ownedLeads                      Lead[]                             @relation("LeadOwner")
+  activities                      Activity[]                         @relation("ActivityOwner")
+  activityStatusActions           ActivityStatusHistory[]            @relation("ActivityStatusActor")
+  requestedAiJobs                 AiJob[]                            @relation("AiJobRequester")
+  confirmedAiOutputs              AiOutput[]                         @relation("AiOutputConfirmer")
+  aiFeedback                      AiFeedback[]                       @relation("AiFeedbackActor")
+  createdRiskRuleVersions         DealRiskRuleVersion[]              @relation("DealRiskRuleVersionCreator")
+  confirmedMeetingDrafts          MeetingDraftConfirmation[]         @relation("MeetingDraftConfirmer")
+  customerOwnershipAssignments    CustomerOwnershipAssignment[]      @relation("CustomerOwnershipAssignee")
+  assignedCustomerOwnerships      CustomerOwnershipAssignment[]      @relation("CustomerOwnershipActor")
+  customerMergeActions            CustomerMergeHistory[]             @relation("CustomerMergeActor")
+  customerCommandReceipts         CustomerCommandReceipt[]
+  leadCommandReceipts             LeadCommandReceipt[]
+  leadStatusActions               LeadStatusHistory[]                @relation("LeadStatusActor")
+  leadAssignmentActions           LeadAssignmentHistory[]            @relation("LeadAssignmentActor")
+  savedLeadViews                  LeadSavedView[]
+  targetedLeadRules               LeadAssignmentRule[]               @relation("LeadRuleTargetOwner")
+  ownedProspects                  Prospect[]                         @relation("ProspectOwner")
+  backupOwnedProspects            Prospect[]                         @relation("ProspectBackupOwner")
+  managedProspects                Prospect[]                         @relation("ProspectSalesManager")
+  opportunityStageActions         OpportunityStageHistory[]          @relation("OpportunityStageActor")
+  opportunityProbabilityActions   OpportunityProbabilityHistory[]    @relation("OpportunityProbabilityActor")
+  opportunityCommandReceipts      OpportunityCommandReceipt[]
+  opportunityRelatedReceipts      OpportunityRelatedCommandReceipt[]
+  ownedOpportunityPainPoints      OpportunityPainPoint[]             @relation("OpportunityPainPointOwner")
+  madeQuotes                      Quote[]                            @relation("QuoteMaker")
+  ownedProposals                  Proposal[]                         @relation("ProposalOwner")
+  createdProposalVersions         ProposalVersion[]                  @relation("ProposalVersionCreator")
+  createdProposalTemplates        ProposalTemplate[]                 @relation("ProposalTemplateCreator")
+  createdProposalTemplateVersions ProposalTemplateVersion[]          @relation("ProposalTemplateVersionCreator")
+  proposalCommandReceipts         ProposalCommandReceipt[]
+  approvalRequestsMade            ApprovalRequest[]                  @relation("ApprovalRequestMaker")
+  approvalDecisions               ApprovalDecision[]                 @relation("ApprovalDecisionActor")
+  commercialCommandReceipts       CommercialCommandReceipt[]
+  fiscalCalendarsCreated          FiscalCalendar[]                   @relation("FiscalCalendarCreator")
+  fiscalCalendarsUpdated          FiscalCalendar[]                   @relation("FiscalCalendarUpdater")
+  assignedSalesTargets            SalesTarget[]                      @relation("SalesTargetAssignee")
+  salesTargetsCreated             SalesTarget[]                      @relation("SalesTargetCreator")
+  salesTargetsUpdated             SalesTarget[]                      @relation("SalesTargetUpdater")
+  enterpriseRoleAssignments       UserRoleAssignment[]
+  loginEvents                     LoginEvent[]
+  createdAt                       DateTime                           @default(now())
+  updatedAt                       DateTime                           @updatedAt
+}
+
+model LoginEvent {
+  id             String       @id @default(cuid())
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  identifierHash String       @db.Char(64)
+  outcome        LoginOutcome
+  ipAddressHash  String?      @db.Char(64)
+  userAgentHash  String?      @db.Char(64)
+  correlationId  String       @db.VarChar(191)
+  occurredAt     DateTime     @default(now())
+
+  @@index([occurredAt, outcome])
+  @@index([userId, occurredAt])
+  @@index([identifierHash, occurredAt])
+  @@index([correlationId])
+}
+
+model CustomerSegment {
+  code           String                 @id @db.VarChar(20)
+  name           String                 @db.VarChar(255)
+  active         Boolean                @default(true)
+  displayOrder   Int                    @default(0)
+  subIndustries  SubIndustryReference[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([active, displayOrder])
+}
+
+model SubIndustryReference {
+  code         String          @id @db.VarChar(50)
+  name         String          @db.VarChar(255)
+  segmentCode  String          @db.VarChar(20)
+  segment      CustomerSegment @relation(fields: [segmentCode], references: [code], onDelete: Restrict)
+  active       Boolean         @default(true)
+  displayOrder Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([segmentCode, active, displayOrder])
+}
+
+model ProvinceReference {
+  code         String              @id @db.VarChar(2)
+  name         String              @unique @db.VarChar(100)
+  region       String              @db.VarChar(100)
+  active       Boolean             @default(true)
+  displayOrder Int                 @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  districts    DistrictReference[]
+
+  @@index([active, displayOrder])
+}
+
+model DistrictReference {
+  code         String            @id @db.VarChar(4)
+  provinceCode String            @db.VarChar(2)
+  province     ProvinceReference @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  name         String            @db.VarChar(191)
+  active       Boolean           @default(true)
+  displayOrder Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([provinceCode, name])
+  @@index([provinceCode, active, displayOrder])
+}
+
+model Customer {
+  id                        String                        @id @default(cuid())
+  name                      String
+  taxId                     String                        @unique
+  type                      CustomerType
+  segment                   String
+  subIndustry               String?                       @db.VarChar(50)
+  companySize               String?                       @db.VarChar(20)
+  province                  String
+  address                   String?                       @db.Text
+  status                    CustomerStatus                @default(PROSPECT)
+  ownerId                   String
+  owner                     User                          @relation("CustomerOwner", fields: [ownerId], references: [id])
+  version                   Int                           @default(1)
+  organizationUnitId        String?
+  organizationUnit          OrganizationUnit?             @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  contacts                  Contact[]
+  externalIds               CustomerExternalId[]
+  parentRelationships       CustomerRelationship[]        @relation("CustomerRelationshipParent")
+  childRelationships        CustomerRelationship[]        @relation("CustomerRelationshipChild")
+  ownershipHistory          CustomerOwnershipAssignment[]
+  mergedIntoCustomerId      String?
+  mergedIntoCustomer        Customer?                     @relation("CustomerMergeAliases", fields: [mergedIntoCustomerId], references: [id], onDelete: Restrict)
+  mergeAliases              Customer[]                    @relation("CustomerMergeAliases")
+  mergeSourceHistory        CustomerMergeHistory[]        @relation("CustomerMergeSource")
+  mergeTargetHistory        CustomerMergeHistory[]        @relation("CustomerMergeTarget")
+  duplicateCandidatesA      CustomerDuplicateCandidate[]  @relation("CustomerDuplicateA")
+  duplicateCandidatesB      CustomerDuplicateCandidate[]  @relation("CustomerDuplicateB")
+  duplicateMergeTargets     CustomerDuplicateCandidate[]  @relation("CustomerDuplicateMergeTarget")
+  opportunities             Opportunity[]
+  incidents                 CustomerIncident[]
+  leads                     Lead[]
+  activities                Activity[]
+  quotes                    Quote[]
+  proposals                 Proposal[]
+  solutionInstallationSites SolutionInstallationSite[]
+  createdAt                 DateTime                      @default(now())
+  updatedAt                 DateTime                      @updatedAt
+
+  @@index([organizationUnitId, updatedAt])
+  @@index([ownerId, updatedAt])
+  @@index([status, updatedAt, id])
+  @@index([segment, updatedAt, id])
+  @@index([mergedIntoCustomerId])
+}
+
+model CustomerExternalId {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  sourceSystem String   @db.VarChar(100)
+  externalId   String   @db.VarChar(255)
+  createdAt    DateTime @default(now())
+
+  @@unique([sourceSystem, externalId])
+  @@index([customerId, sourceSystem])
+}
+
+model CustomerRelationship {
+  id               String    @id @default(cuid())
+  parentCustomerId String
+  parentCustomer   Customer  @relation("CustomerRelationshipParent", fields: [parentCustomerId], references: [id], onDelete: Restrict)
+  childCustomerId  String
+  childCustomer    Customer  @relation("CustomerRelationshipChild", fields: [childCustomerId], references: [id], onDelete: Restrict)
+  relationshipType String    @db.VarChar(100)
+  effectiveFrom    DateTime
+  effectiveTo      DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([parentCustomerId, childCustomerId, relationshipType, effectiveFrom])
+  @@index([parentCustomerId, effectiveTo])
+  @@index([childCustomerId, effectiveTo])
+}
+
+model CustomerOwnershipAssignment {
+  id                 String            @id @default(cuid())
+  customerId         String
+  customer           Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  ownerId            String
+  owner              User              @relation("CustomerOwnershipAssignee", fields: [ownerId], references: [id], onDelete: Restrict)
+  organizationUnitId String?
+  organizationUnit   OrganizationUnit? @relation(fields: [organizationUnitId], references: [id], onDelete: Restrict)
+  validFrom          DateTime
+  validTo            DateTime?
+  assignedById       String
+  assignedBy         User              @relation("CustomerOwnershipActor", fields: [assignedById], references: [id], onDelete: Restrict)
+  reason             String?           @db.VarChar(1000)
+  createdAt          DateTime          @default(now())
+
+  @@index([customerId, validFrom, validTo])
+  @@index([ownerId, validTo])
+  @@index([organizationUnitId, validTo])
+}
+
+model CustomerMergeHistory {
+  id               String   @id @default(cuid())
+  sourceCustomerId String
+  sourceCustomer   Customer @relation("CustomerMergeSource", fields: [sourceCustomerId], references: [id], onDelete: Restrict)
+  targetCustomerId String
+  targetCustomer   Customer @relation("CustomerMergeTarget", fields: [targetCustomerId], references: [id], onDelete: Restrict)
+  mergedById       String
+  mergedBy         User     @relation("CustomerMergeActor", fields: [mergedById], references: [id], onDelete: Restrict)
+  reason           String   @db.VarChar(1000)
+  sourceSnapshot   Json
+  mergedAt         DateTime
+
+  @@unique([sourceCustomerId])
+  @@index([targetCustomerId, mergedAt])
+}
+
+model CustomerDuplicateCandidate {
+  id                   String    @id @default(cuid())
+  customerAId          String
+  customerA            Customer  @relation("CustomerDuplicateA", fields: [customerAId], references: [id], onDelete: Restrict)
+  customerBId          String
+  customerB            Customer  @relation("CustomerDuplicateB", fields: [customerBId], references: [id], onDelete: Restrict)
+  matchScore           Decimal   @db.Decimal(5, 4)
+  matchSignals         Json
+  detectedAt           DateTime  @default(now())
+  resolvedAt           DateTime?
+  resolutionReason     String?   @db.VarChar(1000)
+  mergedIntoCustomerId String?
+  mergedIntoCustomer   Customer? @relation("CustomerDuplicateMergeTarget", fields: [mergedIntoCustomerId], references: [id], onDelete: Restrict)
+
+  @@unique([customerAId, customerBId])
+  @@index([customerAId, resolvedAt])
+  @@index([customerBId, resolvedAt])
+}
+
+model CustomerCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  actor          User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  targetId       String   @db.VarChar(191)
+  targetVersion  Int?
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([createdAt])
+}
+
+model OrganizationUnit {
+  id                           String                        @id @default(cuid())
+  code                         String                        @unique @db.VarChar(100)
+  name                         String                        @db.VarChar(255)
+  parentId                     String?
+  parent                       OrganizationUnit?             @relation("OrganizationHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children                     OrganizationUnit[]            @relation("OrganizationHierarchy")
+  active                       Boolean                       @default(true)
+  roleAssignments              UserRoleAssignment[]
+  customers                    Customer[]
+  opportunities                Opportunity[]
+  customerOwnershipAssignments CustomerOwnershipAssignment[]
+  createdAt                    DateTime                      @default(now())
+  updatedAt                    DateTime                      @updatedAt
+  leads                        Lead[]
+  leadAssignmentRules          LeadAssignmentRule[]
+  prospectBusinessUnits        Prospect[]                    @relation("ProspectBusinessUnit")
+  prospectSalesTeams           Prospect[]                    @relation("ProspectSalesTeam")
+  teamSalesTargets             SalesTarget[]                 @relation("SalesTargetTeam")
+  departmentSalesTargets       SalesTarget[]                 @relation("SalesTargetDepartment")
+  businessUnitSalesTargets     SalesTarget[]                 @relation("SalesTargetBusinessUnit")
+  customerIncidents            CustomerIncident[]
+
+  @@index([parentId, active])
+}
+
+model UserRoleAssignment {
+  id                 String            @id @default(cuid())
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  roleCode           String            @db.VarChar(100)
+  scopeCode          String            @db.VarChar(32)
+  organizationUnitId String?
+  organizationUnit   OrganizationUnit? @relation(fields: [organizationUnitId], references: [id], onDelete: Restrict)
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  active             Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([userId, roleCode, scopeCode, organizationUnitId, effectiveFrom])
+  @@index([userId, active, effectiveFrom, effectiveTo])
+  @@index([organizationUnitId, roleCode, active])
+}
+
+model RolePermissionGrant {
+  id             String   @id @default(cuid())
+  roleCode       String   @db.VarChar(100)
+  permissionCode String   @db.VarChar(191)
+  createdAt      DateTime @default(now())
+
+  @@unique([roleCode, permissionCode])
+  @@index([permissionCode, roleCode])
+}
+
+model Lead {
+  id                     String                  @id @default(cuid())
+  leadNumber             String?                 @unique @db.VarChar(32)
+  leadType               LeadType                @default(CORPORATE)
+  company                String
+  companyNameEnglish     String?                 @db.VarChar(255)
+  taxId                  String?                 @db.VarChar(32)
+  branchNumber           String?                 @db.VarChar(20)
+  customerType           String?                 @db.VarChar(100)
+  segment                String?                 @db.VarChar(100)
+  industry               String?                 @db.VarChar(191)
+  subIndustry            String?                 @db.VarChar(191)
+  companySize            String?                 @db.VarChar(100)
+  numberOfEmployees      Int?
+  website                String?                 @db.VarChar(500)
+  address                String?                 @db.Text
+  subDistrict            String?                 @db.VarChar(191)
+  district               String?                 @db.VarChar(191)
+  province               String?                 @db.VarChar(191)
+  postalCode             String?                 @db.VarChar(20)
+  region                 String?                 @db.VarChar(100)
+  currentTelecomProvider String?                 @db.Text
+  currentInternetProvider String?                @db.Text
+  currentCloudProvider   String?                 @db.Text
+  currentSecurityProvider String?                @db.Text
+  contactName            String
+  contactFirstName       String?                 @db.VarChar(191)
+  contactLastName        String?                 @db.VarChar(191)
+  jobTitle               String?                 @db.VarChar(191)
+  department             String?                 @db.VarChar(191)
+  contactEmail           String?
+  contactPhone           String?
+  source                 LeadSource
+  campaignId             String?
+  campaign               Campaign?               @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  status                 LeadStatus              @default(NEW)
+  priority               LeadPriority            @default(MEDIUM)
+  temperature            LeadTemperature         @default(COLD)
+  score                  Int                     @default(0)
+  scoreBreakdown         Json?
+  aiSummary              String?                 @db.Text
+  aiOpportunityScore     Int?
+  aiConfidenceScore      Int?
+  aiRiskScore            Int?
+  suggestedNextAction    String?                 @db.Text
+  enrichmentData         Json?
+  enrichmentStatus       ProspectEnrichmentStatus @default(NOT_REQUESTED)
+  enrichmentUpdatedAt    DateTime?
+  recommendedProducts    String?                 @db.Text
+  requirementSummary     String?                 @db.Text
+  estimatedBudget        Decimal?                @db.Decimal(19, 4)
+  expectedPurchaseAt     DateTime?
+  numberOfSites          Int?
+  serviceLocations       String?                 @db.Text
+  qualificationData      Json?
+  qualificationResult    String?                 @db.Text
+  disqualificationReason String?                 @db.VarChar(1000)
+  assignedAt             DateTime?
+  firstContactDueAt      DateTime?
+  lastContactedAt        DateTime?
+  nextFollowUpAt         DateTime?
+  convertedAt            DateTime?
+  archivedAt             DateTime?
+  notes                  String?                 @db.Text
+  ownerId                String
+  owner                  User                    @relation("LeadOwner", fields: [ownerId], references: [id])
+  organizationUnitId     String?
+  organizationUnit       OrganizationUnit?       @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  customerId             String?
+  customer               Customer?               @relation(fields: [customerId], references: [id])
+  contactId              String?
+  contact                Contact?                @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  mergedIntoLeadId       String?
+  mergedIntoLead         Lead?                   @relation("LeadMerge", fields: [mergedIntoLeadId], references: [id], onDelete: SetNull)
+  mergedLeads            Lead[]                  @relation("LeadMerge")
+  version                Int                     @default(1)
+  commandReceipts        LeadCommandReceipt[]
+  statusHistory          LeadStatusHistory[]
+  assignmentHistory      LeadAssignmentHistory[]
+  activities             Activity[]
+  opportunity            Opportunity?            @relation("SourceLeadOpportunity")
+  sourceProspect         Prospect?               @relation("ProspectConvertedLead")
+  prospectContacts       ProspectContact[]
+  salesDocuments         SalesDocument[]
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([ownerId, updatedAt, id])
+  @@index([organizationUnitId, ownerId, status])
+  @@index([status, updatedAt, id])
+  @@index([temperature, score, updatedAt])
+  @@index([nextFollowUpAt, status])
+  @@index([firstContactDueAt, status])
+  @@index([taxId])
+  @@index([segment, subIndustry])
+  @@index([province])
+  @@index([campaignId, status])
+}
+
+model Campaign {
+  id        String     @id @default(cuid())
+  code      String     @unique @db.VarChar(100)
+  name      String     @db.VarChar(255)
+  source    String     @db.VarChar(100)
+  active    Boolean    @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  leads     Lead[]
+  prospects Prospect[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model LeadNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model LeadSavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  query     Json
+  columns   Json?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId, isDefault])
+}
+
+model LeadAssignmentRule {
+  id                 String                 @id @default(cuid())
+  name               String                 @db.VarChar(191)
+  priority           Int                    @default(100)
+  active             Boolean                @default(true)
+  strategy           LeadAssignmentStrategy
+  criteria           Json
+  targetOwnerId      String?
+  targetOwner        User?                  @relation("LeadRuleTargetOwner", fields: [targetOwnerId], references: [id], onDelete: SetNull)
+  organizationUnitId String?
+  organizationUnit   OrganizationUnit?      @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  lastAssignedUserId String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@index([active, priority])
+  @@index([organizationUnitId, active])
+}
+
+model LeadStatusHistory {
+  id             String     @id @default(cuid())
+  leadId         String
+  lead           Lead       @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  fromStatus     LeadStatus
+  toStatus       LeadStatus
+  reason         String?    @db.VarChar(1000)
+  actorId        String
+  actor          User       @relation("LeadStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+  correlationId  String     @db.VarChar(191)
+  transitionedAt DateTime   @default(now())
+
+  @@index([leadId, transitionedAt])
+}
+
+model LeadAssignmentHistory {
+  id          String   @id @default(cuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  fromOwnerId String?
+  toOwnerId   String
+  reason      String?  @db.VarChar(1000)
+  actorId     String
+  actor       User     @relation("LeadAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  assignedAt  DateTime @default(now())
+
+  @@index([leadId, assignedAt])
+}
+
+model LeadCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  actor          User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  leadId         String
+  lead           Lead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  customerId     String?
+  contactId      String?
+  opportunityId  String?
+  resultLeadId   String?
+  resultVersion  Int
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([leadId, createdAt])
+  @@index([customerId, createdAt])
+}
+
+model Activity {
+  id                                 String                    @id @default(cuid())
+  version                            Int                       @default(1)
+  subject                            String
+  type                               ActivityType
+  dueAt                              DateTime?
+  notes                              String?                   @db.Text
+  aiSummary                          String?                   @db.Text
+  actionItems                        String?                   @db.Text
+  ownerId                            String
+  owner                              User                      @relation("ActivityOwner", fields: [ownerId], references: [id])
+  statusCode                         String                    @default("OPEN") @db.VarChar(32)
+  status                             ActivityStatusDefinition  @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  completedAt                        DateTime?
+  completionOutcome                  String?                   @db.Text
+  customerId                         String?
+  customer                           Customer?                 @relation(fields: [customerId], references: [id])
+  opportunityId                      String?
+  opportunity                        Opportunity?              @relation(fields: [opportunityId], references: [id])
+  leadId                             String?
+  lead                               Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  prospectId                         String?
+  prospect                           Prospect?                 @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  description                        String?                   @db.Text
+  activityAt                         DateTime?
+  startsAt                           DateTime?
+  endsAt                             DateTime?
+  participants                       Json?
+  outcome                            String?                   @db.Text
+  customerFeedback                   String?                   @db.Text
+  nextAction                         String?                   @db.Text
+  nextFollowUpAt                     DateTime?
+  createdAt                          DateTime                  @default(now())
+  updatedAt                          DateTime                  @updatedAt
+  deletedAt                          DateTime?
+  deletedById                        String?
+  meetingDraftConfirmation           MeetingDraftConfirmation? @relation("MeetingConfirmationActivity")
+  meetingDraftNextActionConfirmation MeetingDraftConfirmation? @relation("MeetingConfirmationNextAction")
+  statusHistory                      ActivityStatusHistory[]
+
+  @@index([leadId, createdAt])
+  @@index([prospectId, createdAt])
+  @@index([ownerId, deletedAt, createdAt])
+  @@index([ownerId, statusCode, dueAt])
+  @@index([statusCode, dueAt, deletedAt])
+}
+
+model ActivityCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  requestHash    String   @db.Char(64)
+  targetId       String
+  targetVersion  Int
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([targetId, createdAt])
+}
+
+model ActivityStatusDefinition {
+  code              String                     @id @db.VarChar(32)
+  label             String                     @db.VarChar(100)
+  sortOrder         Int
+  reportingCategory String                     @db.VarChar(32)
+  terminal          Boolean                    @default(false)
+  active            Boolean                    @default(true)
+  activities        Activity[]
+  fromTransitions   ActivityStatusTransition[] @relation("ActivityTransitionFrom")
+  toTransitions     ActivityStatusTransition[] @relation("ActivityTransitionTo")
+  historyFrom       ActivityStatusHistory[]    @relation("ActivityHistoryFromStatus")
+  historyTo         ActivityStatusHistory[]    @relation("ActivityHistoryToStatus")
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model ActivityStatusTransition {
+  id                 String                   @id @default(cuid())
+  fromStatusCode     String                   @db.VarChar(32)
+  fromStatus         ActivityStatusDefinition @relation("ActivityTransitionFrom", fields: [fromStatusCode], references: [code], onDelete: Restrict)
+  toStatusCode       String                   @db.VarChar(32)
+  toStatus           ActivityStatusDefinition @relation("ActivityTransitionTo", fields: [toStatusCode], references: [code], onDelete: Restrict)
+  requiredPermission String?                  @db.VarChar(100)
+  ownerOnly          Boolean                  @default(true)
+  active             Boolean                  @default(true)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  @@unique([fromStatusCode, toStatusCode])
+  @@index([fromStatusCode, active])
+}
+
+model ActivityStatusHistory {
+  id             String                   @id @default(cuid())
+  activityId     String
+  activity       Activity                 @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  fromStatusCode String                   @db.VarChar(32)
+  fromStatus     ActivityStatusDefinition @relation("ActivityHistoryFromStatus", fields: [fromStatusCode], references: [code], onDelete: Restrict)
+  toStatusCode   String                   @db.VarChar(32)
+  toStatus       ActivityStatusDefinition @relation("ActivityHistoryToStatus", fields: [toStatusCode], references: [code], onDelete: Restrict)
+  reason         String                   @db.VarChar(1000)
+  outcome        String?                  @db.Text
+  actorId        String
+  actor          User                     @relation("ActivityStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+  correlationId  String                   @db.VarChar(191)
+  transitionedAt DateTime                 @default(now())
+
+  @@index([activityId, transitionedAt])
+  @@index([actorId, transitionedAt])
+}
+
+model Industry {
+  id        String     @id @default(cuid())
+  code      String     @unique @db.VarChar(100)
+  name      String     @db.VarChar(255)
+  active    Boolean    @default(true)
+  prospects Prospect[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model SalesTerritory {
+  id           String        @id @default(cuid())
+  code         String        @unique @db.VarChar(100)
+  name         String        @db.VarChar(255)
+  region       String?       @db.VarChar(100)
+  active       Boolean       @default(true)
+  prospects    Prospect[]
+  salesTargets SalesTarget[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Prospect {
+  id                        String                      @id @default(cuid())
+  prospectCode              String                      @unique @db.VarChar(32)
+  companyName               String                      @db.VarChar(255)
+  companyNameEnglish        String?                     @db.VarChar(255)
+  normalizedCompanyName     String                      @db.VarChar(255)
+  normalizedCompanyEnglish  String?                     @db.VarChar(255)
+  taxId                     String?                     @db.VarChar(32)
+  branchNumber              String?                     @db.VarChar(20)
+  customerType              String?                     @db.VarChar(100)
+  organizationType          String?                     @db.VarChar(100)
+  industryId                String?
+  industry                  Industry?                   @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  subIndustry               String?                     @db.VarChar(191)
+  companySize               String?                     @db.VarChar(100)
+  numberOfEmployees         Int?
+  estimatedAnnualRevenue    Decimal?                    @db.Decimal(19, 4)
+  website                   String?                     @db.VarChar(500)
+  websiteDomain             String?                     @db.VarChar(255)
+  companyDescription        String?                     @db.Text
+  address                   String?                     @db.Text
+  subDistrict               String?                     @db.VarChar(191)
+  district                  String?                     @db.VarChar(191)
+  province                  String?                     @db.VarChar(191)
+  postalCode                String?                     @db.VarChar(20)
+  region                    String?                     @db.VarChar(100)
+  latitude                  Decimal?                    @db.Decimal(10, 7)
+  longitude                 Decimal?                    @db.Decimal(10, 7)
+  salesTerritoryId          String?
+  salesTerritory            SalesTerritory?             @relation(fields: [salesTerritoryId], references: [id], onDelete: SetNull)
+  responsibleBusinessUnitId String?
+  responsibleBusinessUnit   OrganizationUnit?           @relation("ProspectBusinessUnit", fields: [responsibleBusinessUnitId], references: [id], onDelete: SetNull)
+  currentTelecomProvider    String?                     @db.Text
+  currentInternetProvider   String?                     @db.Text
+  currentCloudProvider      String?                     @db.Text
+  currentSecurityProvider   String?                     @db.Text
+  existingSolutions         String?                     @db.Text
+  currentContractEndDate    DateTime?
+  numberOfBranches          Int?
+  businessPainPoints        String?                     @db.Text
+  expectedBudget            Decimal?                    @db.Decimal(19, 4)
+  expectedPurchasePeriod    String?                     @db.VarChar(191)
+  estimatedOpportunityValue Decimal?                    @db.Decimal(19, 4)
+  currency                  String                      @default("THB") @db.Char(3)
+  procurementMethod         String?                     @db.VarChar(191)
+  projectType               String?                     @db.VarChar(191)
+  source                    ProspectSource
+  sourceName                String?                     @db.VarChar(255)
+  campaignId                String?
+  campaign                  Campaign?                   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  referralName              String?                     @db.VarChar(255)
+  partnerId                 String?                     @db.VarChar(191)
+  importedFileName          String?                     @db.VarChar(255)
+  sourceReference           String?                     @db.VarChar(500)
+  ownerId                   String
+  owner                     User                        @relation("ProspectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  backupOwnerId             String?
+  backupOwner               User?                       @relation("ProspectBackupOwner", fields: [backupOwnerId], references: [id], onDelete: SetNull)
+  salesTeamId               String?
+  salesTeam                 OrganizationUnit?           @relation("ProspectSalesTeam", fields: [salesTeamId], references: [id], onDelete: SetNull)
+  salesManagerId            String?
+  salesManager              User?                       @relation("ProspectSalesManager", fields: [salesManagerId], references: [id], onDelete: SetNull)
+  assignedAt                DateTime?
+  assignedById              String?
+  lastContactAt             DateTime?
+  nextFollowUpAt            DateTime?
+  lastActivityType          ActivityType?
+  followUpStatus            String?                     @db.VarChar(100)
+  contactAttemptCount       Int                         @default(0)
+  status                    ProspectStatus              @default(NEW)
+  aiSummary                 String?                     @db.Text
+  aiOpportunityScore        Int?
+  aiConfidenceScore         Int?
+  aiRiskScore               Int?
+  calculatedScore           Int                         @default(0)
+  heatLevel                 ProspectHeatLevel           @default(COLD)
+  recommendedProducts       String?                     @db.Text
+  suggestedQuestions        Json?
+  suggestedNextAction       String?                     @db.Text
+  enrichmentData            Json?
+  enrichmentStatus          ProspectEnrichmentStatus    @default(NOT_REQUESTED)
+  enrichmentUpdatedAt       DateTime?
+  convertedLeadId           String?                     @unique
+  convertedLead             Lead?                       @relation("ProspectConvertedLead", fields: [convertedLeadId], references: [id], onDelete: SetNull)
+  convertedAt               DateTime?
+  convertedById             String?
+  conversionNote            String?                     @db.Text
+  notes                     String?                     @db.Text
+  version                   Int                         @default(1)
+  createdAt                 DateTime                    @default(now())
+  createdById               String
+  updatedAt                 DateTime                    @updatedAt
+  updatedById               String
+  deletedAt                 DateTime?
+  deletedById               String?
+  deleteReason              String?                     @db.VarChar(100)
+  mergedIntoProspectId      String?
+  mergedIntoProspect        Prospect?                   @relation("ProspectMerge", fields: [mergedIntoProspectId], references: [id], onDelete: SetNull)
+  mergedProspects           Prospect[]                  @relation("ProspectMerge")
+  contacts                  ProspectContact[]
+  activities                Activity[]
+  documents                 SalesDocument[]
+  statusHistory             ProspectStatusHistory[]
+  assignmentHistory         ProspectAssignmentHistory[]
+  commandReceipts           ProspectCommandReceipt[]
+  importRows                ProspectImportRow[]
+
+  @@index([ownerId, status, updatedAt])
+  @@index([responsibleBusinessUnitId, status, updatedAt])
+  @@index([salesTeamId, status, updatedAt])
+  @@index([status, heatLevel, updatedAt])
+  @@index([taxId])
+  @@index([normalizedCompanyName])
+  @@index([websiteDomain])
+  @@index([nextFollowUpAt, status])
+  @@index([deletedAt, updatedAt])
+}
+
+model ProspectContact {
+  id                      String                  @id @default(cuid())
+  prospectId              String
+  prospect                Prospect                @relation(fields: [prospectId], references: [id], onDelete: Restrict)
+  leadId                  String?
+  lead                    Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  name                    String                  @db.VarChar(255)
+  position                String?                 @db.VarChar(191)
+  department              String?                 @db.VarChar(191)
+  phone                   String?                 @db.VarChar(100)
+  mobile                  String?                 @db.VarChar(100)
+  email                   String?                 @db.VarChar(320)
+  lineId                  String?                 @db.VarChar(191)
+  preferredContactChannel ProspectContactChannel?
+  isPrimary               Boolean                 @default(false)
+  createdAt               DateTime                @default(now())
+  createdById             String
+  updatedAt               DateTime                @updatedAt
+  updatedById             String
+  deletedAt               DateTime?
+  deletedById             String?
+
+  @@index([prospectId, deletedAt, isPrimary])
+  @@index([leadId, deletedAt])
+  @@index([email])
+  @@index([phone])
+  @@index([mobile])
+}
+
+model ProspectStatusHistory {
+  id             String         @id @default(cuid())
+  prospectId     String
+  prospect       Prospect       @relation(fields: [prospectId], references: [id], onDelete: Restrict)
+  fromStatus     ProspectStatus
+  toStatus       ProspectStatus
+  reason         String?        @db.VarChar(1000)
+  actorId        String
+  correlationId  String         @db.VarChar(191)
+  transitionedAt DateTime       @default(now())
+
+  @@index([prospectId, transitionedAt])
+}
+
+model ProspectAssignmentHistory {
+  id          String   @id @default(cuid())
+  prospectId  String
+  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Restrict)
+  fromOwnerId String?
+  toOwnerId   String
+  actorId     String
+  reason      String?  @db.VarChar(1000)
+  assignedAt  DateTime @default(now())
+
+  @@index([prospectId, assignedAt])
+}
+
+model ProspectCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  prospectId     String
+  prospect       Prospect @relation(fields: [prospectId], references: [id], onDelete: Restrict)
+  resultVersion  Int
+  resultLeadId   String?
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([prospectId, createdAt])
+}
+
+model ProspectSavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @db.VarChar(100)
+  query     Json
+  columns   Json?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId, isDefault])
+}
+
+model ProspectNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model ProspectMergeHistory {
+  id               String   @id @default(cuid())
+  sourceProspectId String
+  targetProspectId String
+  actorId          String
+  reason           String   @db.VarChar(1000)
+  correlationId    String   @db.VarChar(191)
+  mergedAt         DateTime @default(now())
+
+  @@index([sourceProspectId, mergedAt])
+  @@index([targetProspectId, mergedAt])
+}
+
+model ProspectScoringRuleVersion {
+  id            String   @id @default(cuid())
+  version       Int      @unique
+  active        Boolean  @default(false)
+  weights       Json
+  hotThreshold  Int      @default(75)
+  warmThreshold Int      @default(40)
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  @@index([active, version])
+}
+
+model ProspectImportBatch {
+  id             String                    @id @default(cuid())
+  actorId        String
+  idempotencyKey String                    @unique @db.VarChar(191)
+  fileName       String                    @db.VarChar(255)
+  fileHash       String                    @db.Char(64)
+  status         ProspectImportBatchStatus
+  totalRows      Int
+  importedRows   Int                       @default(0)
+  failedRows     Int                       @default(0)
+  createdAt      DateTime                  @default(now())
+  completedAt    DateTime?
+  rows           ProspectImportRow[]
+
+  @@index([actorId, createdAt])
+}
+
+model ProspectImportRow {
+  id         String                  @id @default(cuid())
+  batchId    String
+  batch      ProspectImportBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rowNumber  Int
+  status     ProspectImportRowStatus
+  normalized Json
+  errors     Json?
+  prospectId String?
+  prospect   Prospect?               @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  createdAt  DateTime                @default(now())
+
+  @@unique([batchId, rowNumber])
+}
+
+model SalesDocument {
+  id            String    @id @default(cuid())
+  prospectId    String?
+  prospect      Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  leadId        String?
+  lead          Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  objectKey     String    @db.VarChar(500)
+  objectKeyHash String    @unique @db.Char(64)
+  contentHash   String    @db.Char(64)
+  fileName      String    @db.VarChar(255)
+  mimeType      String    @db.VarChar(191)
+  sizeBytes     Int
+  category      String    @db.VarChar(100)
+  uploadedById  String
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+  deletedById   String?
+
+  @@index([prospectId, deletedAt, createdAt])
+  @@index([leadId, deletedAt, createdAt])
+  @@index([contentHash])
+}
+
+model Contact {
+  id                      String                   @id @default(cuid())
+  customerId              String
+  customer                Customer                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name                    String
+  title                   String?
+  phone                   String?
+  email                   String?
+  relationship            String?
+  purpose                 String?                  @db.VarChar(100)
+  isPrimary               Boolean                  @default(false)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  convertedLeads          Lead[]
+  opportunityStakeholders OpportunityStakeholder[]
+  siteSurveyContacts      SiteSurveyContact[]
+}
+
+model Opportunity {
+  id                        String                             @id @default(cuid())
+  opportunityNumber         String?                            @unique @db.VarChar(32)
+  name                      String
+  customerId                String
+  customer                  Customer                           @relation(fields: [customerId], references: [id])
+  flow                      String
+  stage                     OpportunityStage                   @default(QUALIFY)
+  version                   Int                                @default(1)
+  estimatedValue            Decimal                            @db.Decimal(19, 4)
+  currency                  String                             @default("THB") @db.Char(3)
+  probability               Int
+  probabilitySource         String                             @default("STAGE_DEFAULT") @db.VarChar(32)
+  forecastCategory          ForecastCategory                   @default(PIPELINE)
+  expectedCloseAt           DateTime?
+  stageEnteredAt            DateTime                           @default(now())
+  organizationUnitId        String?
+  organizationUnit          OrganizationUnit?                  @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  ownerId                   String
+  owner                     User                               @relation("OpportunityOwner", fields: [ownerId], references: [id])
+  sourceLeadId              String?                            @unique
+  sourceLead                Lead?                              @relation("SourceLeadOpportunity", fields: [sourceLeadId], references: [id], onDelete: SetNull)
+  nextAction                String?
+  requirements              String?                            @db.Text
+  qualificationResult       String?                            @db.Text
+  stakeholderSummary        String?                            @db.Text
+  lostReason                String?                            @db.VarChar(1000)
+  lostCategory              String?                            @db.VarChar(100)
+  cancelledReason           String?                            @db.VarChar(1000)
+  vendorAssessment          VendorAssessment?
+  activities                Activity[]
+  quotes                    Quote[]                            @relation("OpportunityQuotes")
+  proposals                 Proposal[]
+  primaryQuoteId            String?                            @unique
+  primaryQuote              Quote?                             @relation("OpportunityPrimaryQuote", fields: [primaryQuoteId], references: [id], onDelete: SetNull)
+  coverageChecks            CoverageCheck[]
+  solutionDesign            SolutionDesign?
+  solutionInstallationSites SolutionInstallationSite[]
+  siteSurveyRequests        SiteSurveyRequest[]
+  boqHeaders                BoqHeader[]
+  riskSignals               DealRiskSignal[]
+  stageHistory              OpportunityStageHistory[]
+  probabilityHistory        OpportunityProbabilityHistory[]
+  painPoints                OpportunityPainPoint[]
+  structuredRequirements    OpportunityRequirement[]
+  stakeholders              OpportunityStakeholder[]
+  competitors               OpportunityCompetitor[]
+  relatedCommandReceipts    OpportunityRelatedCommandReceipt[]
+  commandReceipts           OpportunityCommandReceipt[]
+  forecastItems             ForecastItem[]
+  createdAt                 DateTime                           @default(now())
+  updatedAt                 DateTime                           @updatedAt
+
+  @@index([organizationUnitId, ownerId, stage, expectedCloseAt])
+  @@index([ownerId, updatedAt, id])
+}
+
+model OpportunityPainPoint {
+  id               String      @id @default(cuid())
+  opportunityId    String
+  opportunity      Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  category         String      @db.VarChar(100)
+  title            String      @db.VarChar(255)
+  currentSituation String?     @db.Text
+  businessProblem  String      @db.Text
+  impact           String?     @db.Text
+  expectedOutcome  String?     @db.Text
+  priority         String      @default("MEDIUM") @db.VarChar(32)
+  status           String      @default("OPEN") @db.VarChar(32)
+  source           String?     @db.VarChar(100)
+  ownerId          String
+  owner            User        @relation("OpportunityPainPointOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@index([opportunityId, status, priority])
+  @@index([ownerId, updatedAt])
+}
+
+model OpportunityRequirement {
+  id                 String                       @id @default(cuid())
+  opportunityId      String
+  opportunity        Opportunity                  @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  requirementNumber  String                       @db.VarChar(64)
+  title              String                       @db.VarChar(255)
+  description        String                       @db.Text
+  requirementType    String                       @db.VarChar(100)
+  priority           String                       @default("MEDIUM") @db.VarChar(32)
+  mandatoryFlag      Boolean                      @default(false)
+  acceptanceCriteria String?                      @db.Text
+  sourceDocument     String?                      @db.VarChar(500)
+  status             String                       @default("OPEN") @db.VarChar(32)
+  assignedTeam       String?                      @db.VarChar(100)
+  feasibilityStatus  String                       @default("NOT_ASSESSED") @db.VarChar(32)
+  solutionResponse   String?                      @db.Text
+  riskLevel          String                       @default("MEDIUM") @db.VarChar(32)
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  solutionMappings   SolutionRequirementMapping[]
+
+  @@unique([opportunityId, requirementNumber])
+  @@index([opportunityId, requirementType, status])
+}
+
+model OpportunityStakeholder {
+  id                     String      @id @default(cuid())
+  opportunityId          String
+  opportunity            Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  contactId              String?
+  contact                Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  name                   String      @db.VarChar(255)
+  organization           String?     @db.VarChar(255)
+  department             String?     @db.VarChar(191)
+  jobTitle               String?     @db.VarChar(191)
+  email                  String?     @db.VarChar(255)
+  phone                  String?     @db.VarChar(100)
+  stakeholderRole        String      @db.VarChar(100)
+  influenceLevel         String      @default("MEDIUM") @db.VarChar(32)
+  decisionPower          String      @default("MEDIUM") @db.VarChar(32)
+  relationshipStrength   String      @default("MEDIUM") @db.VarChar(32)
+  attitude               String      @default("NEUTRAL") @db.VarChar(32)
+  supportLevel           String      @default("NEUTRAL") @db.VarChar(32)
+  preferredCommunication String?     @db.VarChar(100)
+  notes                  String?     @db.Text
+  primaryContactFlag     Boolean     @default(false)
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@index([opportunityId, influenceLevel, supportLevel])
+  @@index([contactId])
+}
+
+model OpportunityCompetitor {
+  id                String      @id @default(cuid())
+  opportunityId     String
+  opportunity       Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  competitorName    String      @db.VarChar(255)
+  incumbentFlag     Boolean     @default(false)
+  estimatedPrice    Decimal?    @db.Decimal(19, 4)
+  strengths         String?     @db.Text
+  weaknesses        String?     @db.Text
+  relationshipLevel String      @default("UNKNOWN") @db.VarChar(32)
+  threatLevel       String      @default("MEDIUM") @db.VarChar(32)
+  likelySolution    String?     @db.Text
+  winStrategy       String?     @db.Text
+  differentiation   String?     @db.Text
+  notes             String?     @db.Text
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@index([opportunityId, threatLevel])
+}
+
+model OpportunityRelatedCommandReceipt {
+  id             String      @id @default(cuid())
+  actorId        String
+  actor          User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String      @db.VarChar(191)
+  command        String      @db.VarChar(100)
+  opportunityId  String
+  opportunity    Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  resultId       String      @db.VarChar(191)
+  createdAt      DateTime    @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([opportunityId, createdAt])
+}
+
+model OpportunityNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model OpportunityProbabilityHistory {
+  id                  String      @id @default(cuid())
+  opportunityId       String
+  opportunity         Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  previousProbability Int
+  newProbability      Int
+  reason              String      @db.VarChar(1000)
+  changedById         String
+  changedBy           User        @relation("OpportunityProbabilityActor", fields: [changedById], references: [id], onDelete: Restrict)
+  aggregateVersion    Int
+  correlationId       String      @db.VarChar(191)
+  changedAt           DateTime
+
+  @@unique([opportunityId, aggregateVersion])
+  @@index([opportunityId, changedAt])
+  @@index([changedById, changedAt])
+}
+
+model OpportunityTransitionPolicyVersion {
+  id                 String           @id @default(cuid())
+  policyCode         String           @db.VarChar(100)
+  version            Int
+  command            String           @db.VarChar(32)
+  fromStage          OpportunityStage
+  toStage            OpportunityStage
+  requiredFields     Json
+  requiredPermission String           @db.VarChar(191)
+  active             Boolean          @default(true)
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  createdAt          DateTime         @default(now())
+
+  @@unique([policyCode, version])
+  @@index([fromStage, toStage, command, active, effectiveFrom, effectiveTo])
+}
+
+model OpportunityStageHistory {
+  id               String           @id @default(cuid())
+  opportunityId    String
+  opportunity      Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  fromStage        OpportunityStage
+  toStage          OpportunityStage
+  command          String           @db.VarChar(32)
+  reason           String?          @db.VarChar(1000)
+  actorId          String
+  actor            User             @relation("OpportunityStageActor", fields: [actorId], references: [id], onDelete: Restrict)
+  policyVersionId  String
+  evidenceSnapshot Json
+  aggregateVersion Int
+  correlationId    String           @db.VarChar(191)
+  transitionedAt   DateTime
+
+  @@unique([opportunityId, aggregateVersion])
+  @@index([opportunityId, transitionedAt])
+  @@index([actorId, transitionedAt])
+}
+
+model OpportunityCommandReceipt {
+  id             String      @id @default(cuid())
+  actorId        String
+  actor          User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String      @db.VarChar(191)
+  command        String      @db.VarChar(100)
+  opportunityId  String
+  opportunity    Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  resultVersion  Int
+  createdAt      DateTime    @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([opportunityId, createdAt])
+}
+
+model Product {
+  id                           String                @id @default(cuid())
+  version                      Int                   @default(1)
+  code                         String                @unique
+  name                         String
+  category                     String
+  description                  String?               @db.Text
+  listPrice                    Decimal               @db.Decimal(15, 2)
+  floorPrice                   Decimal?              @db.Decimal(19, 4)
+  standardCost                 Decimal?              @db.Decimal(19, 4)
+  costConfirmedAt              DateTime?
+  serviceCategoryCode          String?               @db.VarChar(100)
+  requiresSiteSurvey           Boolean               @default(false)
+  requiresBoq                  Boolean               @default(false)
+  requiresPhysicalInstallation Boolean               @default(false)
+  active                       Boolean               @default(true)
+  deletedAt                    DateTime?
+  deletedById                  String?
+  quoteItems                   QuoteItem[]
+  solutionServiceItems         SolutionServiceItem[]
+  solutionComponents           SolutionComponent[]
+  boqItems                     BoqItem[]
+  createdAt                    DateTime              @default(now())
+  updatedAt                    DateTime              @updatedAt
+
+  @@index([deletedAt, active, category, name])
+}
+
+model Quote {
+  id                    String         @id @default(cuid())
+  quoteNo               String         @unique
+  customerId            String
+  customer              Customer       @relation(fields: [customerId], references: [id])
+  opportunityId         String?
+  opportunity           Opportunity?   @relation("OpportunityQuotes", fields: [opportunityId], references: [id])
+  proposalId            String?
+  proposal              Proposal?      @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  primaryForOpportunity Opportunity?   @relation("OpportunityPrimaryQuote")
+  version               Int            @default(1)
+  makerId               String?
+  maker                 User?          @relation("QuoteMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  status                QuoteStatus    @default(DRAFT)
+  discountPct           Int            @default(0)
+  subtotal              Decimal        @db.Decimal(15, 2)
+  discountValue         Decimal        @default(0) @db.Decimal(15, 2)
+  total                 Decimal        @db.Decimal(15, 2)
+  validUntil            DateTime?
+  notes                 String?        @db.Text
+  items                 QuoteItem[]
+  approvals             Approval[]
+  versions              QuoteVersion[]
+  internalOrder         InternalOrder?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([proposalId, createdAt])
+}
+
+model ProposalStatusDefinition {
+  code               String     @id @db.VarChar(32)
+  label              String     @db.VarChar(100)
+  sortOrder          Int
+  terminal           Boolean    @default(false)
+  active             Boolean    @default(true)
+  reportingCategory  String     @default("OPEN") @db.VarChar(32)
+  allowedTransitions Json
+  proposals          Proposal[]
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model ProposalStatusTransition {
+  id                 String   @id @default(cuid())
+  fromStatusCode     String   @db.VarChar(32)
+  toStatusCode       String   @db.VarChar(32)
+  requiredPermission String?  @db.VarChar(191)
+  makerChecker       Boolean  @default(false)
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  @@unique([fromStatusCode, toStatusCode])
+  @@index([fromStatusCode, active])
+}
+
+model ProposalTemplate {
+  id              String                    @id @default(cuid())
+  code            String                    @unique @db.VarChar(100)
+  name            String                    @db.VarChar(255)
+  category        String                    @db.VarChar(100)
+  active          Boolean                   @default(true)
+  activeVersionId String?                   @unique
+  activeVersion   ProposalTemplateVersion?  @relation("ActiveProposalTemplateVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions        ProposalTemplateVersion[] @relation("ProposalTemplateVersions")
+  createdById     String
+  createdBy       User                      @relation("ProposalTemplateCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@index([active, category, name])
+}
+
+model ProposalTemplateVersion {
+  id                 String                    @id @default(cuid())
+  templateId         String
+  template           ProposalTemplate          @relation("ProposalTemplateVersions", fields: [templateId], references: [id], onDelete: Restrict)
+  activeFor          ProposalTemplate?         @relation("ActiveProposalTemplateVersion")
+  version            Int
+  companyInformation String?                   @db.Text
+  terms              String?                   @db.Text
+  footer             String?                   @db.Text
+  createdById        String
+  createdBy          User                      @relation("ProposalTemplateVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  sections           ProposalTemplateSection[]
+  proposalVersions   ProposalVersion[]
+  createdAt          DateTime                  @default(now())
+
+  @@unique([templateId, version])
+}
+
+model ProposalTemplateSection {
+  id                String                  @id @default(cuid())
+  templateVersionId String
+  templateVersion   ProposalTemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  sectionCode       String                  @db.VarChar(100)
+  title             String                  @db.VarChar(255)
+  sortOrder         Int
+  contentType       String                  @default("RICH_TEXT") @db.VarChar(32)
+  defaultContent    String                  @db.Text
+  structuredData    Json?
+
+  @@unique([templateVersionId, sectionCode])
+  @@index([templateVersionId, sortOrder])
+}
+
+model Proposal {
+  id              String                   @id @default(cuid())
+  proposalNo      String                   @unique @db.VarChar(32)
+  name            String                   @db.VarChar(255)
+  opportunityId   String
+  opportunity     Opportunity              @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  customerId      String
+  customer        Customer                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  ownerId         String
+  owner           User                     @relation("ProposalOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  version         Int                      @default(1)
+  statusCode      String                   @db.VarChar(32)
+  status          ProposalStatusDefinition @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  createDate      DateTime                 @default(now())
+  expireDate      DateTime?
+  description     String?                  @db.Text
+  tags            Json?
+  versions        ProposalVersion[]
+  quotes          Quote[]
+  commandReceipts ProposalCommandReceipt[]
+  deletedAt       DateTime?
+  deletedById     String?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@index([ownerId, statusCode, updatedAt])
+  @@index([opportunityId, deletedAt, updatedAt])
+  @@index([customerId, deletedAt, updatedAt])
+}
+
+model ProposalVersion {
+  id                               String                   @id @default(cuid())
+  proposalId                       String
+  proposal                         Proposal                 @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  versionNumber                    Int
+  name                             String                   @db.VarChar(255)
+  statusCode                       String                   @db.VarChar(32)
+  description                      String?                  @db.Text
+  expireDate                       DateTime?
+  tags                             Json?
+  templateVersionId                String?
+  templateVersion                  ProposalTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  restoredFromVersionId            String?
+  restoredFromVersion              ProposalVersion?         @relation("ProposalVersionRestore", fields: [restoredFromVersionId], references: [id], onDelete: SetNull)
+  restoredVersions                 ProposalVersion[]        @relation("ProposalVersionRestore")
+  aiProviderConfigurationVersionId String?
+  aiProviderModel                  String?                  @db.VarChar(255)
+  aiPromptTemplateVersion          String?                  @db.VarChar(100)
+  aiInputSourceReferences          Json?
+  createdById                      String
+  createdBy                        User                     @relation("ProposalVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  sections                         ProposalSection[]
+  createdAt                        DateTime                 @default(now())
+
+  @@unique([proposalId, versionNumber])
+  @@index([proposalId, createdAt])
+}
+
+model ProposalSection {
+  id                String          @id @default(cuid())
+  proposalVersionId String
+  proposalVersion   ProposalVersion @relation(fields: [proposalVersionId], references: [id], onDelete: Restrict)
+  sectionCode       String          @db.VarChar(100)
+  title             String          @db.VarChar(255)
+  sortOrder         Int
+  contentType       String          @default("RICH_TEXT") @db.VarChar(32)
+  content           String          @db.Text
+  structuredData    Json?
+
+  @@unique([proposalVersionId, sectionCode])
+  @@index([proposalVersionId, sortOrder])
+}
+
+model ProposalCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  actor          User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  proposalId     String
+  proposal       Proposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  resultVersion  Int
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([proposalId, createdAt])
+}
+
+model ProposalNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model QuoteVersion {
+  id                  String             @id @default(cuid())
+  quoteId             String
+  quote               Quote              @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  versionNumber       Int
+  status              QuoteVersionStatus @default(DRAFT)
+  currency            String             @default("THB") @db.Char(3)
+  subtotal            Decimal            @db.Decimal(19, 4)
+  discountAmount      Decimal            @db.Decimal(19, 4)
+  total               Decimal            @db.Decimal(19, 4)
+  totalCost           Decimal            @db.Decimal(19, 4)
+  grossMarginAmount   Decimal            @db.Decimal(19, 4)
+  grossMarginPct      Decimal            @db.Decimal(7, 4)
+  policyInputSnapshot Json
+  coverageSnapshot    Json
+  solutionSnapshot    Json
+  validUntil          DateTime?
+  notes               String?            @db.Text
+  submittedAt         DateTime?
+  acceptedAt          DateTime?
+  createdAt           DateTime           @default(now())
+  items               QuoteVersionItem[]
+  approvalRequests    ApprovalRequest[]
+
+  @@unique([quoteId, versionNumber])
+  @@index([quoteId, status, versionNumber])
+}
+
+model QuoteVersionItem {
+  id             String       @id @default(cuid())
+  quoteVersionId String
+  quoteVersion   QuoteVersion @relation(fields: [quoteVersionId], references: [id], onDelete: Restrict)
+  productId      String
+  productCode    String       @db.VarChar(191)
+  productName    String       @db.VarChar(255)
+  quantity       Decimal      @db.Decimal(19, 4)
+  unitPrice      Decimal      @db.Decimal(19, 4)
+  discountAmount Decimal      @db.Decimal(19, 4)
+  unitCost       Decimal      @db.Decimal(19, 4)
+  lineSubtotal   Decimal      @db.Decimal(19, 4)
+  lineTotal      Decimal      @db.Decimal(19, 4)
+  lineCost       Decimal      @db.Decimal(19, 4)
+  marginAmount   Decimal      @db.Decimal(19, 4)
+  createdAt      DateTime     @default(now())
+
+  @@index([quoteVersionId, productId])
+}
+
+model ApprovalPolicy {
+  id              String                  @id @default(cuid())
+  code            String                  @unique @db.VarChar(100)
+  activeVersionId String?                 @unique
+  activeVersion   ApprovalPolicyVersion?  @relation("ActiveApprovalPolicyVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions        ApprovalPolicyVersion[] @relation("ApprovalPolicyVersions")
+  workflowConfiguration ApprovalWorkflowConfiguration? @relation("ApprovalWorkflowPolicy")
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+}
+
+model ApprovalSystemConfiguration {
+  id          String   @id @db.VarChar(64)
+  mode        String   @default("DISABLED") @db.VarChar(16)
+  version     Int      @default(1)
+  reason      String?  @db.VarChar(1000)
+  updatedById String?  @db.VarChar(191)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ApprovalWorkflowConfiguration {
+  id           String         @id @db.VarChar(64)
+  code         String         @unique @db.VarChar(100)
+  name         String         @db.VarChar(191)
+  moduleCode   String         @db.VarChar(64)
+  amountSource String?        @db.VarChar(191)
+  mode         String         @default("DISABLED") @db.VarChar(16)
+  policyId     String         @unique
+  policy       ApprovalPolicy @relation("ApprovalWorkflowPolicy", fields: [policyId], references: [id], onDelete: Restrict)
+  displayOrder Int            @default(0)
+  version      Int            @default(1)
+  reason       String?        @db.VarChar(1000)
+  updatedById  String?        @db.VarChar(191)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([mode, displayOrder])
+  @@index([moduleCode, displayOrder])
+}
+
+model ApprovalPolicyVersion {
+  id             String            @id @default(cuid())
+  policyId       String
+  policy         ApprovalPolicy    @relation("ApprovalPolicyVersions", fields: [policyId], references: [id], onDelete: Restrict)
+  activeFor      ApprovalPolicy?   @relation("ActiveApprovalPolicyVersion")
+  version        Int
+  definition     Json
+  definitionHash String            @db.Char(64)
+  effectiveFrom  DateTime
+  effectiveTo    DateTime?
+  createdAt      DateTime          @default(now())
+  requests       ApprovalRequest[]
+
+  @@unique([policyId, version])
+}
+
+model ApprovalAuthorityGrant {
+  id                 String    @id @default(cuid())
+  roleCode           String    @db.VarChar(100)
+  permissionCode     String    @db.VarChar(191)
+  organizationUnitId String?
+  customerSegment    String?   @db.VarChar(100)
+  maximumAmount      Decimal   @db.Decimal(19, 4)
+  active             Boolean   @default(true)
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([roleCode, permissionCode, active, effectiveFrom, effectiveTo])
+  @@index([organizationUnitId, customerSegment])
+}
+
+model ApprovalRequest {
+  id               String                @id @default(cuid())
+  quoteVersionId   String
+  quoteVersion     QuoteVersion          @relation(fields: [quoteVersionId], references: [id], onDelete: Restrict)
+  policyVersionId  String
+  policyVersion    ApprovalPolicyVersion @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+  makerId          String
+  maker            User                  @relation("ApprovalRequestMaker", fields: [makerId], references: [id], onDelete: Restrict)
+  status           ApprovalRequestStatus @default(PENDING)
+  version          Int                   @default(1)
+  inputSnapshot    Json
+  quoteVersionHash String                @db.Char(64)
+  submittedAt      DateTime
+  completedAt      DateTime?
+  supersededAt     DateTime?
+  steps            ApprovalStep[]
+  decisions        ApprovalDecision[]
+
+  @@index([quoteVersionId, status])
+  @@index([makerId, submittedAt])
+}
+
+model ApprovalStep {
+  id                 String             @id @default(cuid())
+  requestId          String
+  request            ApprovalRequest    @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  stepCode           String             @db.VarChar(100)
+  sequence           Int
+  executionMode      String             @db.VarChar(32)
+  requiredPermission String             @db.VarChar(191)
+  assignedRoleCode   String?            @db.VarChar(100)
+  delegatedToActorId String?
+  minimumAuthority   Decimal?           @db.Decimal(19, 4)
+  maximumAuthority   Decimal?           @db.Decimal(19, 4)
+  makerChecker       Boolean            @default(true)
+  status             ApprovalStepStatus @default(WAITING)
+  dueAt              DateTime?
+  decisions          ApprovalDecision[]
+
+  @@unique([requestId, stepCode])
+  @@index([requestId, sequence, status])
+}
+
+model ApprovalDecision {
+  id                  String          @id @default(cuid())
+  requestId           String
+  request             ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  stepId              String
+  step                ApprovalStep    @relation(fields: [stepId], references: [id], onDelete: Restrict)
+  actorId             String
+  actor               User            @relation("ApprovalDecisionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  delegateToActorId   String?
+  decision            String          @db.VarChar(32)
+  reason              String          @db.VarChar(1000)
+  authoritySnapshot   Json
+  policyInputSnapshot Json
+  previousHash        String          @db.Char(64)
+  decisionHash        String          @db.Char(64)
+  correlationId       String          @db.VarChar(191)
+  decidedAt           DateTime
+
+  @@index([requestId, decidedAt])
+  @@index([actorId, decidedAt])
+}
+
+model CommercialCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  actor          User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  targetId       String   @db.VarChar(191)
+  resultVersion  Int?
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([targetId, createdAt])
+}
+
+model ForecastSnapshot {
+  id              String         @id @default(cuid())
+  snapshotKey     String         @unique @db.VarChar(191)
+  periodStart     DateTime
+  periodEnd       DateTime
+  cutoffAt        DateTime
+  timezone        String         @db.VarChar(64)
+  formulaVersion  String         @db.VarChar(64)
+  scopeSnapshot   Json
+  currency        String         @default("THB") @db.Char(3)
+  pipelineAmount  Decimal        @db.Decimal(19, 4)
+  weightedAmount  Decimal        @db.Decimal(19, 4)
+  qualitySnapshot Json
+  createdById     String
+  createdAt       DateTime       @default(now())
+  items           ForecastItem[]
+
+  @@index([periodStart, periodEnd, cutoffAt])
+}
+
+model ForecastItem {
+  id                   String           @id @default(cuid())
+  snapshotId           String
+  snapshot             ForecastSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+  opportunityId        String
+  opportunity          Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  opportunityVersion   Int
+  ownerId              String
+  organizationUnitId   String?
+  customerId           String
+  segment              String           @db.VarChar(100)
+  flow                 String           @db.VarChar(191)
+  stage                OpportunityStage
+  category             ForecastCategory
+  estimatedValue       Decimal          @db.Decimal(19, 4)
+  forecastAmount       Decimal          @db.Decimal(19, 4)
+  weightedAmount       Decimal          @db.Decimal(19, 4)
+  probability          Int
+  amountSource         String           @db.VarChar(32)
+  sourceQuoteVersionId String?
+  expectedCloseAt      DateTime?
+  stageEnteredAt       DateTime
+  riskSnapshot         Json
+  qualitySnapshot      Json
+
+  @@unique([snapshotId, opportunityId])
+  @@index([snapshotId, organizationUnitId, ownerId, stage, category])
+}
+
+model FiscalCalendar {
+  id                   String    @id @default(cuid())
+  code                 String    @unique @db.VarChar(100)
+  name                 String    @db.VarChar(255)
+  fiscalYearStartMonth Int
+  timezone             String    @db.VarChar(64)
+  currency             String    @db.Char(3)
+  reportingCutoffHour  Int
+  submissionSchedule   Json
+  lockSchedule         Json
+  active               Boolean   @default(true)
+  effectiveFrom        DateTime
+  effectiveTo          DateTime?
+  createdById          String
+  createdBy            User      @relation("FiscalCalendarCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById          String
+  updatedBy            User      @relation("FiscalCalendarUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([active, effectiveFrom, effectiveTo])
+}
+
+model SalesTarget {
+  id                     String            @id @default(cuid())
+  version                Int               @default(1)
+  targetType             String            @db.VarChar(64)
+  scopeKey               String            @db.VarChar(191)
+  userId                 String?
+  user                   User?             @relation("SalesTargetAssignee", fields: [userId], references: [id], onDelete: Restrict)
+  teamId                 String?
+  team                   OrganizationUnit? @relation("SalesTargetTeam", fields: [teamId], references: [id], onDelete: Restrict)
+  departmentId           String?
+  department             OrganizationUnit? @relation("SalesTargetDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
+  businessUnitId         String?
+  businessUnit           OrganizationUnit? @relation("SalesTargetBusinessUnit", fields: [businessUnitId], references: [id], onDelete: Restrict)
+  territoryId            String?
+  territory              SalesTerritory?   @relation(fields: [territoryId], references: [id], onDelete: Restrict)
+  region                 String?           @db.VarChar(100)
+  productCategoryId      String?           @db.VarChar(191)
+  customerSegment        String?           @db.VarChar(100)
+  revenueType            RevenueType
+  periodType             FiscalPeriodType
+  fiscalYear             Int
+  fiscalQuarter          Int?
+  fiscalMonth            Int?
+  targetAmount           Decimal           @db.Decimal(19, 4)
+  targetGrossProfit      Decimal?          @db.Decimal(19, 4)
+  targetRecurringRevenue Decimal?          @db.Decimal(19, 4)
+  currency               String            @db.Char(3)
+  status                 SalesTargetStatus @default(DRAFT)
+  effectiveFrom          DateTime
+  effectiveTo            DateTime?
+  createdById            String
+  createdBy              User              @relation("SalesTargetCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById            String
+  updatedBy              User              @relation("SalesTargetUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  @@index([scopeKey, status, effectiveFrom, effectiveTo])
+  @@index([userId, fiscalYear, periodType, status])
+  @@index([teamId, fiscalYear, periodType, status])
+  @@index([businessUnitId, fiscalYear, periodType, status])
+  @@index([territoryId, fiscalYear, periodType, status])
+}
+
+model CoverageCheck {
+  id                  String         @id @default(cuid())
+  version             Int            @default(1)
+  opportunityId       String
+  opportunity         Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  siteAddress         String         @db.Text
+  circuitCount        Int            @default(1)
+  status              CoverageStatus @default(DRAFT)
+  fiberAvailable      Boolean?
+  olt                 String?
+  distanceKm          Decimal?       @db.Decimal(10, 2)
+  capacityMbps        Int?
+  availablePorts      Int?
+  expectedInstallDate DateTime?
+  confirmedCost       Decimal?       @db.Decimal(15, 2)
+  responderNotes      String?        @db.Text
+  deletedAt           DateTime?
+  deletedById         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([opportunityId, deletedAt, createdAt])
+}
+
+model PresalesCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  requestHash    String   @db.Char(64)
+  targetType     String   @db.VarChar(100)
+  targetId       String
+  targetVersion  Int
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([targetType, targetId, createdAt])
+}
+
+model SolutionDesign {
+  id                       String                       @id @default(cuid())
+  opportunityId            String                       @unique
+  opportunity              Opportunity                  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  solutionDesignNumber     String?                      @unique @db.VarChar(32)
+  solutionDesignName       String?                      @db.VarChar(255)
+  statusCode               String                       @default("DRAFT") @db.VarChar(64)
+  version                  Int                          @default(1)
+  revisionNumber           Int                          @default(0)
+  parentVersionId          String?                      @db.VarChar(191)
+  designType               String?                      @db.VarChar(100)
+  solutionCategory         String?                      @db.VarChar(100)
+  description              String?                      @db.Text
+  objective                String?                      @db.Text
+  executiveSummary         String?                      @db.Text
+  technicalSummary         String?                      @db.Text
+  salesOwnerId             String?                      @db.VarChar(191)
+  preSalesOwnerId          String?                      @db.VarChar(191)
+  technicalApproverId      String?                      @db.VarChar(191)
+  commercialOwnerId        String?                      @db.VarChar(191)
+  surveyCoordinatorId      String?                      @db.VarChar(191)
+  requestedDate            DateTime?
+  targetDesignDate         DateTime?
+  expectedProposalDate     DateTime?
+  approvedDate             DateTime?
+  requirementsCompleteness Int                          @default(0)
+  technicalReadiness       Int                          @default(0)
+  boqReadiness             Int                          @default(0)
+  surveyReadiness          Int                          @default(0)
+  overallReadiness         Int                          @default(0)
+  technicalFeasibility     String                       @default("NOT_ASSESSED") @db.VarChar(64)
+  commercialFeasibility    String                       @default("NOT_ASSESSED") @db.VarChar(64)
+  implementationComplexity String                       @default("MEDIUM") @db.VarChar(32)
+  riskLevel                String                       @default("MEDIUM") @db.VarChar(32)
+  surveyRequired           Boolean                      @default(false)
+  surveyRequirementReason  String?                      @db.VarChar(1000)
+  surveyOverrideReason     String?                      @db.VarChar(1000)
+  surveyOverrideById       String?                      @db.VarChar(191)
+  surveyOverrideAt         DateTime?
+  ntWorkValue              Decimal                      @default(0) @db.Decimal(19, 4)
+  partnerCost              Decimal                      @default(0) @db.Decimal(19, 4)
+  estimatedCost            Decimal                      @default(0) @db.Decimal(19, 4)
+  estimatedPrice           Decimal                      @default(0) @db.Decimal(19, 4)
+  marginPct                Decimal                      @default(0) @db.Decimal(7, 4)
+  riskNotes                String?                      @db.Text
+  assumptions              String?                      @db.Text
+  createdById              String?                      @db.VarChar(191)
+  updatedById              String?                      @db.VarChar(191)
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+  versions                 SolutionDesignVersion[]
+  services                 SolutionServiceItem[]
+  sites                    SolutionInstallationSite[]
+  components               SolutionComponent[]
+  networkConnections       SolutionNetworkConnection[]
+  requirementMappings      SolutionRequirementMapping[]
+  risks                    SolutionDesignRisk[]
+  surveyRequests           SiteSurveyRequest[]
+  boqHeaders               BoqHeader[]
+  reviewDecisions          SolutionReviewDecision[]
+
+  @@index([preSalesOwnerId, statusCode])
+  @@index([targetDesignDate, statusCode])
+}
+
+model PresalesNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model ServiceCategoryConfig {
+  id                           String                @id @default(cuid())
+  version                      Int                   @default(1)
+  code                         String                @unique @db.VarChar(100)
+  name                         String                @db.VarChar(255)
+  requiresSiteSurvey           Boolean               @default(false)
+  requiresBoq                  Boolean               @default(false)
+  requiresPhysicalInstallation Boolean               @default(false)
+  active                       Boolean               @default(true)
+  displayOrder                 Int                   @default(0)
+  deletedAt                    DateTime?
+  deletedById                  String?               @db.VarChar(191)
+  createdAt                    DateTime              @default(now())
+  updatedAt                    DateTime              @updatedAt
+  solutionServiceItems         SolutionServiceItem[]
+
+  @@index([deletedAt, active, displayOrder, name])
+}
+
+model SolutionReferenceOption {
+  id           String   @id @default(cuid())
+  version      Int      @default(1)
+  groupCode    String   @db.VarChar(64)
+  code         String   @db.VarChar(100)
+  name         String   @db.VarChar(255)
+  active       Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([groupCode, code])
+  @@index([groupCode, active, displayOrder, name])
+}
+
+model SolutionStatusDefinition {
+  id                     String   @id @default(cuid())
+  entityType             String   @default("SOLUTION_DESIGN") @db.VarChar(32)
+  code                   String   @db.VarChar(64)
+  name                   String   @db.VarChar(191)
+  displayOrder           Int
+  requiredFields         Json
+  requiredChecklistItems Json
+  requiredApprovals      Json
+  expectedDurationHours  Int?
+  active                 Boolean  @default(true)
+  closed                 Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@unique([entityType, code])
+  @@index([entityType, active, displayOrder])
+}
+
+model SolutionStatusTransition {
+  id             String   @id @default(cuid())
+  entityType     String   @default("SOLUTION_DESIGN") @db.VarChar(32)
+  fromStatusCode String   @db.VarChar(64)
+  toStatusCode   String   @db.VarChar(64)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@unique([entityType, fromStatusCode, toStatusCode])
+  @@index([entityType, fromStatusCode, active])
+}
+
+model SolutionDesignVersion {
+  id               String         @id @default(cuid())
+  solutionDesignId String
+  solutionDesign   SolutionDesign @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  version          Int
+  revisionNumber   Int
+  statusCode       String         @db.VarChar(64)
+  snapshot         Json
+  changeReason     String?        @db.VarChar(1000)
+  createdById      String         @db.VarChar(191)
+  createdAt        DateTime       @default(now())
+
+  @@unique([solutionDesignId, version, revisionNumber])
+  @@index([solutionDesignId, createdAt])
+}
+
+model SolutionServiceItem {
+  id                           String                @id @default(cuid())
+  solutionDesignId             String
+  solutionDesign               SolutionDesign        @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  serviceCategoryId            String
+  serviceCategory              ServiceCategoryConfig @relation(fields: [serviceCategoryId], references: [id], onDelete: Restrict)
+  productId                    String?
+  product                      Product?              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity                     Decimal               @default(1) @db.Decimal(19, 4)
+  requestedBandwidth           String?               @db.VarChar(100)
+  accessTechnology             String?               @db.VarChar(100)
+  serviceLevel                 String?               @db.VarChar(100)
+  contractMonths               Int?
+  installationSiteId           String?
+  destinationSiteId            String?
+  redundancyRequirement        String?               @db.VarChar(191)
+  estimatedOneTimeCharge       Decimal?              @db.Decimal(19, 4)
+  estimatedRecurringCharge     Decimal?              @db.Decimal(19, 4)
+  surveyRequired               Boolean
+  boqRequired                  Boolean
+  physicalInstallationRequired Boolean
+  createdAt                    DateTime              @default(now())
+  updatedAt                    DateTime              @updatedAt
+  surveyRequests               SiteSurveyRequest[]
+
+  @@index([solutionDesignId, serviceCategoryId])
+  @@index([productId])
+}
+
+model SolutionInstallationSite {
+  id                            String                      @id @default(cuid())
+  solutionDesignId              String
+  solutionDesign                SolutionDesign              @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  opportunityId                 String
+  opportunity                   Opportunity                 @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  siteCode                      String?                     @db.VarChar(64)
+  siteName                      String                      @db.VarChar(255)
+  siteType                      String?                     @db.VarChar(100)
+  accountId                     String
+  account                       Customer                    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  branchName                    String?                     @db.VarChar(255)
+  buildingName                  String?                     @db.VarChar(255)
+  floor                         String?                     @db.VarChar(100)
+  room                          String?                     @db.VarChar(100)
+  addressLine1                  String                      @db.VarChar(500)
+  addressLine2                  String?                     @db.VarChar(500)
+  subdistrict                   String?                     @db.VarChar(191)
+  district                      String                      @db.VarChar(191)
+  province                      String                      @db.VarChar(191)
+  postalCode                    String?                     @db.VarChar(20)
+  country                       String                      @default("TH") @db.Char(2)
+  latitude                      Decimal                     @db.Decimal(10, 7)
+  longitude                     Decimal                     @db.Decimal(10, 7)
+  gpsAccuracy                   Decimal?                    @db.Decimal(10, 2)
+  landmark                      String?                     @db.VarChar(500)
+  accessInstructions            String?                     @db.Text
+  operatingHours                String?                     @db.VarChar(255)
+  restrictedAccess              Boolean                     @default(false)
+  securityRequirements          String?                     @db.Text
+  rackAvailable                 Boolean?
+  rackSpaceAvailable            String?                     @db.VarChar(100)
+  powerAvailable                Boolean?
+  groundingAvailable            Boolean?
+  airConditioningAvailable      Boolean?
+  existingNetwork               Boolean?
+  existingProvider              String?                     @db.VarChar(255)
+  existingCircuitInfo           String?                     @db.Text
+  notes                         String?                     @db.Text
+  active                        Boolean                     @default(true)
+  createdAt                     DateTime                    @default(now())
+  updatedAt                     DateTime                    @updatedAt
+  sourceNetworkConnections      SolutionNetworkConnection[] @relation("NetworkConnectionSourceSite")
+  destinationNetworkConnections SolutionNetworkConnection[] @relation("NetworkConnectionDestinationSite")
+  surveyRequests                SiteSurveyRequest[]
+
+  @@unique([solutionDesignId, siteCode])
+  @@index([opportunityId, active])
+  @@index([accountId, active])
+}
+
+model SolutionComponent {
+  id                     String         @id @default(cuid())
+  solutionDesignId       String
+  solutionDesign         SolutionDesign @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  componentNumber        String         @db.VarChar(64)
+  componentName          String         @db.VarChar(255)
+  componentType          String         @db.VarChar(100)
+  serviceCategoryId      String?
+  description            String?        @db.Text
+  sourceSiteId           String?
+  destinationSiteId      String?
+  bandwidth              String?        @db.VarChar(100)
+  accessTechnology       String?        @db.VarChar(100)
+  redundancyType         String?        @db.VarChar(100)
+  quantity               Decimal        @default(1) @db.Decimal(19, 4)
+  unit                   String         @default("EA") @db.VarChar(32)
+  productId              String?
+  product                Product?       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  dependsOnComponentId   String?
+  implementationSequence Int?
+  surveyRequired         Boolean        @default(false)
+  boqRequired            Boolean        @default(false)
+  technicalStatus        String         @default("NOT_ASSESSED") @db.VarChar(64)
+  commercialStatus       String         @default("NOT_ASSESSED") @db.VarChar(64)
+  estimatedCost          Decimal?       @db.Decimal(19, 4)
+  estimatedPrice         Decimal?       @db.Decimal(19, 4)
+  notes                  String?        @db.Text
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  @@unique([solutionDesignId, componentNumber])
+  @@index([solutionDesignId, implementationSequence])
+}
+
+model SolutionNetworkConnection {
+  id                      String                    @id @default(cuid())
+  solutionDesignId        String
+  solutionDesign          SolutionDesign            @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  connectionNumber        String                    @db.VarChar(64)
+  sourceSiteId            String
+  sourceSite              SolutionInstallationSite  @relation("NetworkConnectionSourceSite", fields: [sourceSiteId], references: [id], onDelete: Restrict)
+  destinationSiteId       String?
+  destinationSite         SolutionInstallationSite? @relation("NetworkConnectionDestinationSite", fields: [destinationSiteId], references: [id], onDelete: Restrict)
+  connectionType          String                    @db.VarChar(100)
+  serviceCategoryId       String?
+  topologyType            String                    @db.VarChar(100)
+  primaryBandwidth        String?                   @db.VarChar(100)
+  backupBandwidth         String?                   @db.VarChar(100)
+  primaryAccessTechnology String?                   @db.VarChar(100)
+  backupAccessTechnology  String?                   @db.VarChar(100)
+  redundancyMode          String?                   @db.VarChar(100)
+  sla                     String?                   @db.VarChar(100)
+  surveyRequired          Boolean                   @default(false)
+  feasibilityStatus       String                    @default("NOT_ASSESSED") @db.VarChar(64)
+  notes                   String?                   @db.Text
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  @@unique([solutionDesignId, connectionNumber])
+  @@index([sourceSiteId, destinationSiteId])
+}
+
+model SolutionRequirementMapping {
+  id                  String                 @id @default(cuid())
+  solutionDesignId    String
+  solutionDesign      SolutionDesign         @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  requirementId       String
+  requirement         OpportunityRequirement @relation(fields: [requirementId], references: [id], onDelete: Restrict)
+  solutionComponentId String?
+  surveyRequestId     String?
+  boqLineItemId       String?
+  coverageStatus      String                 @default("REQUIRES_CLARIFICATION") @db.VarChar(64)
+  response            String?                @db.Text
+  gap                 String?                @db.Text
+  notes               String?                @db.Text
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@unique([solutionDesignId, requirementId, solutionComponentId])
+  @@index([requirementId, coverageStatus])
+}
+
+model SolutionDesignRisk {
+  id               String         @id @default(cuid())
+  solutionDesignId String
+  solutionDesign   SolutionDesign @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  recordType       String         @db.VarChar(32)
+  title            String         @db.VarChar(255)
+  category         String?        @db.VarChar(100)
+  description      String         @db.Text
+  probability      String?        @db.VarChar(32)
+  impact           String?        @db.VarChar(32)
+  severity         String?        @db.VarChar(32)
+  mitigation       String?        @db.Text
+  contingency      String?        @db.Text
+  ownerId          String?        @db.VarChar(191)
+  dueDate          DateTime?
+  status           String         @default("OPEN") @db.VarChar(64)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([solutionDesignId, recordType, status])
+}
+
+model SiteSurveyRequest {
+  id                         String                     @id @default(cuid())
+  surveyRequestNumber        String                     @unique @db.VarChar(32)
+  solutionDesignId           String
+  solutionDesign             SolutionDesign             @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  opportunityId              String
+  opportunity                Opportunity                @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  installationSiteId         String
+  installationSite           SolutionInstallationSite   @relation(fields: [installationSiteId], references: [id], onDelete: Restrict)
+  requestedServiceId         String
+  requestedService           SolutionServiceItem        @relation(fields: [requestedServiceId], references: [id], onDelete: Restrict)
+  destinationSiteId          String?
+  requestType                String                     @default("NEW_INSTALLATION") @db.VarChar(64)
+  surveyType                 String                     @default("PHYSICAL_SITE") @db.VarChar(64)
+  statusCode                 String                     @default("DRAFT") @db.VarChar(64)
+  priority                   String                     @default("NORMAL") @db.VarChar(32)
+  surveyReason               String                     @db.VarChar(1000)
+  requestedById              String                     @db.VarChar(191)
+  assignedCoordinatorId      String?                    @db.VarChar(191)
+  assignedSurveyTeamId       String?                    @db.VarChar(191)
+  assignedSurveyEngineerId   String?                    @db.VarChar(191)
+  requestedBandwidth         String?                    @db.VarChar(100)
+  accessTechnologyPreference String?                    @db.VarChar(100)
+  redundancyRequirement      String?                    @db.VarChar(191)
+  targetActivationDate       DateTime?
+  requestedSla               String?                    @db.VarChar(100)
+  specialRequirements        String?                    @db.Text
+  preferredSurveyDateFrom    DateTime?
+  preferredSurveyDateTo      DateTime?
+  scheduledSurveyDate        DateTime?
+  surveyStartedAt            DateTime?
+  surveyCompletedAt          DateTime?
+  resultSubmittedAt          DateTime?
+  resultApprovedAt           DateTime?
+  integrationStatus          String                     @default("NOT_SUBMITTED") @db.VarChar(64)
+  integrationProvider        String                     @default("MANUAL") @db.VarChar(64)
+  integrationMode            String                     @default("MANUAL") @db.VarChar(32)
+  externalRequestId          String?                    @db.VarChar(191)
+  externalReferenceNumber    String?                    @db.VarChar(191)
+  lastIntegrationAttemptAt   DateTime?
+  lastIntegrationSuccessAt   DateTime?
+  integrationErrorCode       String?                    @db.VarChar(100)
+  integrationErrorMessage    String?                    @db.VarChar(1000)
+  requestPayloadVersion      String                     @default("1.0") @db.VarChar(32)
+  responsePayloadVersion     String?                    @db.VarChar(32)
+  integrationCorrelationId   String                     @db.VarChar(191)
+  integrationRetryCount      Int                        @default(0)
+  requestPayloadSnapshot     Json?
+  version                    Int                        @default(1)
+  createdAt                  DateTime                   @default(now())
+  updatedAt                  DateTime                   @updatedAt
+  contacts                   SiteSurveyContact[]
+  results                    SiteSurveyResult[]
+  integrationLogs            SiteSurveyIntegrationLog[]
+  boqHeaders                 BoqHeader[]
+
+  @@index([solutionDesignId, statusCode])
+  @@index([installationSiteId, statusCode])
+  @@index([assignedSurveyEngineerId, statusCode])
+  @@index([scheduledSurveyDate, statusCode])
+  @@index([externalRequestId])
+}
+
+model SiteSurveyContact {
+  id                     String            @id @default(cuid())
+  siteSurveyRequestId    String
+  siteSurveyRequest      SiteSurveyRequest @relation(fields: [siteSurveyRequestId], references: [id], onDelete: Restrict)
+  contactId              String?
+  contact                Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  fullName               String            @db.VarChar(255)
+  jobTitle               String?           @db.VarChar(191)
+  department             String?           @db.VarChar(191)
+  organization           String?           @db.VarChar(255)
+  phone                  String            @db.VarChar(100)
+  email                  String?           @db.VarChar(255)
+  preferredContactMethod String?           @db.VarChar(100)
+  availableDate          DateTime?
+  availableTimeWindow    String?           @db.VarChar(191)
+  siteAccessRole         String?           @db.VarChar(100)
+  primaryContact         Boolean           @default(false)
+  backupContact          Boolean           @default(false)
+  notes                  String?           @db.Text
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  @@index([siteSurveyRequestId, primaryContact])
+  @@index([contactId])
+}
+
+model SiteSurveyResult {
+  id                          String                    @id @default(cuid())
+  siteSurveyRequestId         String
+  siteSurveyRequest           SiteSurveyRequest         @relation(fields: [siteSurveyRequestId], references: [id], onDelete: Restrict)
+  revisionNumber              Int                       @default(1)
+  statusCode                  String                    @default("DRAFT") @db.VarChar(64)
+  resultSource                String                    @default("MANUAL") @db.VarChar(32)
+  surveyDate                  DateTime
+  surveyTeam                  String?                   @db.VarChar(255)
+  surveyEngineer              String?                   @db.VarChar(255)
+  customerContactPresent      String?                   @db.VarChar(255)
+  weatherCondition            String?                   @db.VarChar(100)
+  siteAccessibility           String?                   @db.VarChar(100)
+  feasibilityStatus           String                    @db.VarChar(64)
+  recommendedAccessTechnology String?                   @db.VarChar(100)
+  availableBandwidth          String?                   @db.VarChar(100)
+  nearestNetworkNode          String?                   @db.VarChar(255)
+  estimatedDistanceMeters     Decimal?                  @db.Decimal(19, 4)
+  estimatedLeadTimeDays       Int?
+  technicalSummary            String                    @db.Text
+  findings                    Json
+  measurements                Json
+  conditions                  Json
+  risks                       Json
+  customerActions             Json
+  submittedById               String?                   @db.VarChar(191)
+  submittedAt                 DateTime?
+  reviewedById                String?                   @db.VarChar(191)
+  reviewedAt                  DateTime?
+  decision                    String?                   @db.VarChar(32)
+  decisionReason              String?                   @db.VarChar(1000)
+  responsePayloadSnapshot     Json?
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
+  estimatedItems              SiteSurveyEstimatedItem[]
+
+  @@unique([siteSurveyRequestId, revisionNumber])
+  @@index([siteSurveyRequestId, statusCode])
+}
+
+model SiteSurveyEstimatedItem {
+  id                 String           @id @default(cuid())
+  siteSurveyResultId String
+  siteSurveyResult   SiteSurveyResult @relation(fields: [siteSurveyResultId], references: [id], onDelete: Restrict)
+  externalItemCode   String?          @db.VarChar(100)
+  itemType           String           @db.VarChar(32)
+  itemName           String           @db.VarChar(255)
+  description        String?          @db.Text
+  quantity           Decimal          @db.Decimal(19, 4)
+  unit               String           @db.VarChar(32)
+  estimatedUnitCost  Decimal?         @db.Decimal(19, 4)
+  estimatedTotalCost Decimal?         @db.Decimal(19, 4)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([siteSurveyResultId, itemType])
+}
+
+model SiteSurveyIntegrationLog {
+  id                  String            @id @default(cuid())
+  siteSurveyRequestId String
+  siteSurveyRequest   SiteSurveyRequest @relation(fields: [siteSurveyRequestId], references: [id], onDelete: Restrict)
+  direction           String            @db.VarChar(16)
+  provider            String            @db.VarChar(64)
+  schemaVersion       String            @db.VarChar(32)
+  correlationId       String            @db.VarChar(191)
+  status              String            @db.VarChar(64)
+  payloadSnapshot     Json
+  errorCode           String?           @db.VarChar(100)
+  errorMessage        String?           @db.VarChar(1000)
+  createdAt           DateTime          @default(now())
+
+  @@index([siteSurveyRequestId, createdAt])
+  @@index([correlationId])
+}
+
+model BoqHeader {
+  id                    String             @id @default(cuid())
+  boqNumber             String             @unique @db.VarChar(32)
+  opportunityId         String
+  opportunity           Opportunity        @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  solutionDesignId      String
+  solutionDesign        SolutionDesign     @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  siteSurveyRequestId   String?
+  siteSurveyRequest     SiteSurveyRequest? @relation(fields: [siteSurveyRequestId], references: [id], onDelete: Restrict)
+  version               Int                @default(1)
+  revisionNumber        Int                @default(0)
+  statusCode            String             @default("DRAFT") @db.VarChar(64)
+  currency              String             @default("THB") @db.Char(3)
+  pricingDate           DateTime           @default(now())
+  validUntil            DateTime?
+  preparedById          String             @db.VarChar(191)
+  reviewedById          String?            @db.VarChar(191)
+  approvedById          String?            @db.VarChar(191)
+  changeReason          String?            @db.VarChar(1000)
+  totalOneTimeCost      Decimal            @default(0) @db.Decimal(19, 4)
+  totalOneTimePrice     Decimal            @default(0) @db.Decimal(19, 4)
+  monthlyRecurringCost  Decimal            @default(0) @db.Decimal(19, 4)
+  monthlyRecurringPrice Decimal            @default(0) @db.Decimal(19, 4)
+  annualRecurringCost   Decimal            @default(0) @db.Decimal(19, 4)
+  annualRecurringPrice  Decimal            @default(0) @db.Decimal(19, 4)
+  totalContractValue    Decimal            @default(0) @db.Decimal(19, 4)
+  totalCost             Decimal            @default(0) @db.Decimal(19, 4)
+  grossProfit           Decimal            @default(0) @db.Decimal(19, 4)
+  grossMarginPercent    Decimal            @default(0) @db.Decimal(7, 4)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  items                 BoqItem[]
+  versions              BoqVersion[]
+
+  @@index([solutionDesignId, statusCode])
+  @@index([siteSurveyRequestId, statusCode])
+}
+
+model BoqSection {
+  id           String    @id @default(cuid())
+  code         String    @unique @db.VarChar(100)
+  name         String    @db.VarChar(255)
+  displayOrder Int       @default(0)
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  items        BoqItem[]
+}
+
+model BoqItem {
+  id                 String     @id @default(cuid())
+  boqId              String
+  boq                BoqHeader  @relation(fields: [boqId], references: [id], onDelete: Restrict)
+  lineNumber         Int
+  sectionId          String
+  section            BoqSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  sourceType         String     @db.VarChar(32)
+  sourceReferenceId  String?    @db.VarChar(191)
+  productId          String?
+  product            Product?   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  materialCode       String?    @db.VarChar(100)
+  itemName           String     @db.VarChar(255)
+  description        String?    @db.Text
+  specification      String?    @db.Text
+  quantity           Decimal    @db.Decimal(19, 4)
+  unit               String     @db.VarChar(32)
+  wastagePercent     Decimal    @default(0) @db.Decimal(7, 4)
+  finalQuantity      Decimal    @db.Decimal(19, 4)
+  listPrice          Decimal?   @db.Decimal(19, 4)
+  unitCost           Decimal    @default(0) @db.Decimal(19, 4)
+  unitSellingPrice   Decimal    @default(0) @db.Decimal(19, 4)
+  totalCost          Decimal    @default(0) @db.Decimal(19, 4)
+  totalSellingPrice  Decimal    @default(0) @db.Decimal(19, 4)
+  discountPercent    Decimal    @default(0) @db.Decimal(7, 4)
+  grossProfit        Decimal    @default(0) @db.Decimal(19, 4)
+  grossMarginPercent Decimal    @default(0) @db.Decimal(7, 4)
+  chargeType         String     @default("ONE_TIME") @db.VarChar(32)
+  billingFrequency   String?    @db.VarChar(32)
+  contractMonths     Int?
+  installationSiteId String?
+  leadTimeDays       Int?
+  remarks            String?    @db.Text
+  optional           Boolean    @default(false)
+  customerProvided   Boolean    @default(false)
+  provisionalPricing Boolean    @default(false)
+  active             Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@unique([boqId, lineNumber])
+  @@unique([boqId, sourceType, sourceReferenceId])
+  @@index([boqId, sectionId])
+  @@index([sourceType, sourceReferenceId])
+}
+
+model BoqVersion {
+  id             String    @id @default(cuid())
+  boqId          String
+  boq            BoqHeader @relation(fields: [boqId], references: [id], onDelete: Restrict)
+  version        Int
+  revisionNumber Int
+  statusCode     String    @db.VarChar(64)
+  snapshot       Json
+  changeReason   String?   @db.VarChar(1000)
+  createdById    String    @db.VarChar(191)
+  createdAt      DateTime  @default(now())
+
+  @@unique([boqId, version, revisionNumber])
+  @@index([boqId, createdAt])
+}
+
+model SolutionReviewDecision {
+  id               String         @id @default(cuid())
+  solutionDesignId String
+  solutionDesign   SolutionDesign @relation(fields: [solutionDesignId], references: [id], onDelete: Restrict)
+  reviewType       String         @db.VarChar(32)
+  decision         String         @db.VarChar(32)
+  reason           String         @db.VarChar(1000)
+  requestedById    String         @db.VarChar(191)
+  decidedById      String         @db.VarChar(191)
+  correlationId    String         @db.VarChar(191)
+  createdAt        DateTime       @default(now())
+
+  @@index([solutionDesignId, reviewType, createdAt])
+}
+
+model InternalOrder {
+  id               String              @id @default(cuid())
+  orderNo          String              @unique
+  quoteId          String              @unique
+  quote            Quote               @relation(fields: [quoteId], references: [id])
+  status           InternalOrderStatus @default(DRAFT)
+  omReference      String?
+  crmReference     String?
+  billingReference String?
+  handoffNotes     String?             @db.Text
+  sentAt           DateTime?
+  acknowledgedAt   DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model QuoteItem {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int      @default(1)
+  unitPrice Decimal  @db.Decimal(15, 2)
+  createdAt DateTime @default(now())
+}
+
+model Approval {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  level     Int
+  status    String   @default("PENDING")
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VendorAssessment {
+  id              String        @id @default(cuid())
+  opportunityId   String        @unique
+  opportunity     Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  incumbentVendor String?
+  competitors     String?       @db.Text
+  approach        SalesApproach
+  confidence      Int
+  rationale       String?       @db.Text
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model AiProviderConfiguration {
+  id              String                           @id @db.VarChar(64)
+  activeVersionId String?                          @unique
+  activeVersion   AiProviderConfigurationVersion?  @relation("ActiveAiProviderVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions        AiProviderConfigurationVersion[] @relation("AiProviderVersionHistory")
+  createdAt       DateTime                         @default(now())
+  updatedAt       DateTime                         @updatedAt
+}
+
+model AiProviderConfigurationVersion {
+  id               String                   @id @default(cuid())
+  configurationId  String                   @db.VarChar(64)
+  configuration    AiProviderConfiguration  @relation("AiProviderVersionHistory", fields: [configurationId], references: [id], onDelete: Restrict)
+  activeFor        AiProviderConfiguration? @relation("ActiveAiProviderVersion")
+  version          Int
+  enabled          Boolean                  @default(false)
+  apiUrl           String                   @db.VarChar(2048)
+  model            String                   @db.VarChar(255)
+  requestTimeoutMs Int
+  apiKeyCiphertext Bytes?                   @db.VarBinary(4096)
+  apiKeyNonce      Bytes?                   @db.VarBinary(12)
+  apiKeyAuthTag    Bytes?                   @db.VarBinary(16)
+  createdAt        DateTime                 @default(now())
+  aiOutputs        AiOutput[]
+
+  @@unique([configurationId, version])
+  @@index([configurationId, createdAt])
+}
+
+model AiJob {
+  id             String      @id @default(cuid())
+  idempotencyKey String      @unique @db.VarChar(191)
+  capability     String      @db.VarChar(100)
+  requestedById  String
+  requestedBy    User        @relation("AiJobRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  status         AiJobStatus @default(QUEUED)
+  attemptCount   Int         @default(0)
+  maxAttempts    Int
+  availableAt    DateTime    @default(now())
+  leaseExpiresAt DateTime?
+  errorCode      String?     @db.VarChar(100)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  output         AiOutput?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([status, availableAt])
+  @@index([requestedById, capability, createdAt])
+}
+
+model AiOutput {
+  id                             String                         @id @default(cuid())
+  jobId                          String                         @unique
+  job                            AiJob                          @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  providerConfigurationVersionId String
+  providerConfigurationVersion   AiProviderConfigurationVersion @relation(fields: [providerConfigurationVersionId], references: [id], onDelete: Restrict)
+  capability                     String                         @db.VarChar(100)
+  outputSchemaVersion            String                         @db.VarChar(100)
+  providerModel                  String                         @db.VarChar(255)
+  promptTemplateVersion          String                         @db.VarChar(100)
+  inputSourceReferences          Json
+  validatedOutput                Json?
+  status                         AiOutputStatus                 @default(DRAFT)
+  safetyResult                   AiSafetyResult
+  confidenceBand                 AiConfidenceBand               @default(UNKNOWN)
+  latencyMs                      Int?
+  inputTokens                    Int?
+  outputTokens                   Int?
+  totalTokens                    Int?
+  expiresAt                      DateTime?
+  legalHold                      Boolean                        @default(false)
+  abandonedReason                String?                        @db.VarChar(255)
+  confirmedById                  String?
+  confirmedBy                    User?                          @relation("AiOutputConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedAt                    DateTime?
+  feedback                       AiFeedback[]
+  meetingDraftConfirmation       MeetingDraftConfirmation?
+  createdAt                      DateTime                       @default(now())
+  updatedAt                      DateTime                       @updatedAt
+
+  @@index([status, expiresAt, legalHold])
+  @@index([capability, createdAt])
+  @@index([providerConfigurationVersionId])
+}
+
+model AiFeedback {
+  id        String           @id @default(cuid())
+  outputId  String
+  output    AiOutput         @relation(fields: [outputId], references: [id], onDelete: Restrict)
+  actorId   String
+  actor     User             @relation("AiFeedbackActor", fields: [actorId], references: [id], onDelete: Restrict)
+  rating    AiFeedbackRating
+  comment   String?          @db.VarChar(1000)
+  createdAt DateTime         @default(now())
+
+  @@index([outputId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model MeetingDraftConfirmation {
+  id                   String    @id @default(cuid())
+  idempotencyKey       String    @unique @db.VarChar(191)
+  aiOutputId           String    @unique
+  aiOutput             AiOutput  @relation(fields: [aiOutputId], references: [id], onDelete: Restrict)
+  activityId           String    @unique
+  activity             Activity  @relation("MeetingConfirmationActivity", fields: [activityId], references: [id], onDelete: Restrict)
+  nextActionActivityId String?   @unique
+  nextActionActivity   Activity? @relation("MeetingConfirmationNextAction", fields: [nextActionActivityId], references: [id], onDelete: Restrict)
+  selectedFields       Json
+  finalContent         Json
+  confirmedById        String
+  confirmedBy          User      @relation("MeetingDraftConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedAt          DateTime
+  createdAt            DateTime  @default(now())
+
+  @@index([confirmedById, confirmedAt])
+}
+
+model AuditLedger {
+  id           String   @id @db.VarChar(64)
+  lastSequence BigInt   @default(0)
+  lastHash     String   @db.Char(64)
+  revision     Int      @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+model AuditEvent {
+  id            String   @id @default(cuid())
+  sequence      BigInt   @unique
+  actorId       String   @db.VarChar(191)
+  action        String   @db.VarChar(191)
+  targetType    String   @db.VarChar(191)
+  targetId      String   @db.VarChar(191)
+  targetVersion String?  @db.VarChar(191)
+  outcome       String   @db.VarChar(32)
+  correlationId String   @db.VarChar(191)
+  reason        String?  @db.VarChar(1000)
+  data          Json?
+  previousHash  String   @db.Char(64)
+  eventHash     String   @db.Char(64)
+  recordedAt    DateTime @default(now())
+
+  @@index([targetType, targetId, recordedAt])
+  @@index([actorId, recordedAt])
+  @@index([correlationId])
+}
+
+model DealRiskRule {
+  id        String                @id @default(cuid())
+  code      String                @unique @db.VarChar(100)
+  versions  DealRiskRuleVersion[]
+  createdAt DateTime              @default(now())
+}
+
+model DealRiskRuleVersion {
+  id              String           @id @default(cuid())
+  ruleId          String
+  rule            DealRiskRule     @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  version         Int
+  riskType        String           @db.VarChar(100)
+  enabled         Boolean          @default(false)
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  conditionConfig Json
+  thresholdConfig Json
+  scopeConfig     Json
+  severityConfig  Json
+  createdById     String
+  createdBy       User             @relation("DealRiskRuleVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  signals         DealRiskSignal[]
+  createdAt       DateTime         @default(now())
+
+  @@unique([ruleId, version])
+  @@index([ruleId, enabled, effectiveFrom, effectiveTo])
+  @@index([riskType, enabled, effectiveFrom, effectiveTo])
+}
+
+model DealRiskSignal {
+  id                String              @id @default(cuid())
+  opportunityId     String
+  opportunity       Opportunity         @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  ruleVersionId     String
+  ruleVersion       DealRiskRuleVersion @relation(fields: [ruleVersionId], references: [id], onDelete: Restrict)
+  evaluationKey     String              @db.VarChar(191)
+  riskType          String              @db.VarChar(100)
+  thresholdSnapshot Json
+  triggeringFacts   Json
+  severitySnapshot  Json
+  evaluatedAt       DateTime
+  createdAt         DateTime            @default(now())
+
+  @@unique([opportunityId, ruleVersionId, evaluationKey])
+  @@index([opportunityId, evaluatedAt])
+  @@index([ruleVersionId, evaluatedAt])
+}
+
+model ContractStatusDefinition {
+  code              String     @id @db.VarChar(40)
+  label             String     @db.VarChar(100)
+  sortOrder         Int
+  terminal          Boolean    @default(false)
+  active            Boolean    @default(true)
+  reportingCategory String     @default("OPEN") @db.VarChar(32)
+  contracts         Contract[]
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model ContractStatusTransition {
+  id                       String   @id @default(cuid())
+  fromStatusCode           String   @db.VarChar(40)
+  toStatusCode             String   @db.VarChar(40)
+  requiredPermission       String?  @db.VarChar(191)
+  makerChecker             Boolean  @default(false)
+  requiredSignatureParties Json?
+  active                   Boolean  @default(true)
+  createdAt                DateTime @default(now())
+
+  @@unique([fromStatusCode, toStatusCode])
+  @@index([fromStatusCode, active])
+}
+
+model ContractTypeDefinition {
+  code      String     @id @db.VarChar(60)
+  name      String     @db.VarChar(150)
+  active    Boolean    @default(true)
+  contracts Contract[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([active, name])
+}
+
+model Contract {
+  id                      String                   @id @default(cuid())
+  contractNo              String                   @unique @db.VarChar(40)
+  name                    String                   @db.VarChar(255)
+  contractTypeCode        String                   @db.VarChar(60)
+  contractType            ContractTypeDefinition   @relation(fields: [contractTypeCode], references: [code], onDelete: Restrict)
+  statusCode              String                   @db.VarChar(40)
+  status                  ContractStatusDefinition @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  customerId              String
+  customerContactId       String?
+  ownerId                 String
+  organizationUnitId      String?
+  quoteId                 String
+  quoteVersionId          String                   @unique
+  opportunityId           String?
+  proposalId              String?
+  boqId                   String?
+  siteSurveyRequestId     String?
+  version                 Int                      @default(1)
+  currency                String                   @default("THB") @db.Char(3)
+  startDate               DateTime?
+  endDate                 DateTime?
+  effectiveAt             DateTime?
+  autoRenewal             Boolean                  @default(false)
+  nextRenewalAt           DateTime?
+  totalContractValue      Decimal                  @db.Decimal(19, 4)
+  monthlyRecurringRevenue Decimal                  @db.Decimal(19, 4)
+  oneTimeRevenue          Decimal                  @db.Decimal(19, 4)
+  deletedAt               DateTime?
+  versions                ContractVersion[]
+  reviews                 ContractReview[]
+  documents               ContractDocument[]
+  signatures              ContractSignature[]
+  amendments              ContractAmendment[]
+  renewals                ContractRenewal[]
+  purchaseOrders          ContractPurchaseOrder[]
+  serviceOrders           ContractServiceOrder[]
+  commandReceipts         ContractCommandReceipt[]
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+
+  @@index([ownerId, statusCode, updatedAt, id])
+  @@index([customerId, statusCode, updatedAt, id])
+  @@index([contractTypeCode, statusCode, updatedAt, id])
+  @@index([organizationUnitId, statusCode, updatedAt, id])
+  @@index([endDate, statusCode])
+  @@index([nextRenewalAt, statusCode])
+}
+
+model ContractVersion {
+  id                               String                 @id @default(cuid())
+  contractId                       String
+  contract                         Contract               @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  versionNumber                    Int
+  statusCode                       String                 @db.VarChar(40)
+  name                             String                 @db.VarChar(255)
+  currency                         String                 @db.Char(3)
+  startDate                        DateTime?
+  endDate                          DateTime?
+  paymentTerm                      String?                @db.VarChar(255)
+  billingCycle                     String?                @db.VarChar(100)
+  taxRate                          Decimal                @default(0) @db.Decimal(7, 4)
+  subtotal                         Decimal                @db.Decimal(19, 4)
+  discountAmount                   Decimal                @db.Decimal(19, 4)
+  taxAmount                        Decimal                @db.Decimal(19, 4)
+  totalWithTax                     Decimal                @db.Decimal(19, 4)
+  totalContractValue               Decimal                @db.Decimal(19, 4)
+  monthlyRecurringRevenue          Decimal                @db.Decimal(19, 4)
+  oneTimeRevenue                   Decimal                @db.Decimal(19, 4)
+  annualRecurringRevenue           Decimal                @db.Decimal(19, 4)
+  terms                            String?                @db.LongText
+  remarks                          String?                @db.Text
+  sourceSnapshot                   Json
+  changeReason                     String?                @db.VarChar(1000)
+  amendmentId                      String?
+  aiProviderConfigurationVersionId String?
+  aiProviderModel                  String?                @db.VarChar(255)
+  aiPromptTemplateVersion          String?                @db.VarChar(100)
+  aiInputSourceReferences          Json?
+  createdById                      String
+  items                            ContractItem[]
+  reviews                          ContractReview[]
+  signatures                       ContractSignature[]
+  serviceOrders                    ContractServiceOrder[]
+  createdAt                        DateTime               @default(now())
+
+  @@unique([contractId, versionNumber])
+  @@index([contractId, createdAt])
+  @@index([amendmentId])
+}
+
+model ContractItem {
+  id                         String          @id @default(cuid())
+  contractVersionId          String
+  contractVersion            ContractVersion @relation(fields: [contractVersionId], references: [id], onDelete: Restrict)
+  productId                  String?
+  productCode                String          @db.VarChar(191)
+  serviceName                String          @db.VarChar(255)
+  description                String?         @db.Text
+  quantity                   Decimal         @db.Decimal(19, 4)
+  unit                       String          @db.VarChar(50)
+  monthlyCharge              Decimal         @db.Decimal(19, 4)
+  oneTimeCharge              Decimal         @db.Decimal(19, 4)
+  discountAmount             Decimal         @db.Decimal(19, 4)
+  durationMonths             Int
+  lineContractValue          Decimal         @db.Decimal(19, 4)
+  installationRequired       Boolean         @default(false)
+  solutionInstallationSiteId String?
+  serviceLocation            String?         @db.VarChar(500)
+  bandwidth                  String?         @db.VarChar(100)
+  sla                        String?         @db.VarChar(255)
+  supportLevel               String?         @db.VarChar(255)
+  futureCircuitId            String?         @db.VarChar(191)
+  futureServiceId            String?         @db.VarChar(191)
+  sortOrder                  Int
+  createdAt                  DateTime        @default(now())
+
+  @@index([contractVersionId, sortOrder])
+  @@index([productId])
+  @@index([solutionInstallationSiteId])
+}
+
+model ContractReview {
+  id                String          @id @default(cuid())
+  contractId        String
+  contract          Contract        @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contractVersionId String
+  contractVersion   ContractVersion @relation(fields: [contractVersionId], references: [id], onDelete: Restrict)
+  reviewType        String          @db.VarChar(50)
+  status            String          @db.VarChar(40)
+  reviewerId        String
+  riskLevel         String?         @db.VarChar(40)
+  clauses           Json?
+  comment           String?         @db.Text
+  decidedAt         DateTime?
+  createdAt         DateTime        @default(now())
+
+  @@index([contractId, reviewType, status, createdAt])
+}
+
+model ContractDocument {
+  id             String                    @id @default(cuid())
+  contractId     String
+  contract       Contract                  @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  category       String                    @db.VarChar(60)
+  currentVersion Int                       @default(0)
+  versions       ContractDocumentVersion[]
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  @@index([contractId, category, updatedAt])
+}
+
+model ContractDocumentVersion {
+  id                String                  @id @default(cuid())
+  documentId        String
+  document          ContractDocument        @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  versionNumber     Int
+  fileName          String                  @db.VarChar(255)
+  mimeType          String                  @db.VarChar(191)
+  sizeBytes         BigInt
+  objectKey         String                  @db.Text
+  objectKeyHash     String                  @unique @db.Char(64)
+  sha256            String                  @db.Char(64)
+  malwareScanStatus String                  @db.VarChar(40)
+  uploadedById      String
+  createdAt         DateTime                @default(now())
+  deletedAt         DateTime?
+  deletedById       String?
+  signatures        ContractSignature[]
+  purchaseOrders    ContractPurchaseOrder[]
+
+  @@unique([documentId, versionNumber])
+  @@index([documentId, createdAt])
+  @@index([documentId, deletedAt, createdAt])
+}
+
+model ContractSignature {
+  id                String                  @id @default(cuid())
+  contractId        String
+  contract          Contract                @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contractVersionId String
+  contractVersion   ContractVersion         @relation(fields: [contractVersionId], references: [id], onDelete: Restrict)
+  partyCode         String                  @db.VarChar(40)
+  methodCode        String                  @db.VarChar(40)
+  status            String                  @db.VarChar(40)
+  documentVersionId String
+  documentVersion   ContractDocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
+  signedByName      String                  @db.VarChar(255)
+  signedAt          DateTime
+  verifiedById      String
+  providerReference String?                 @db.VarChar(255)
+  createdAt         DateTime                @default(now())
+
+  @@unique([contractVersionId, partyCode])
+  @@index([contractId, status, signedAt])
+}
+
+model ContractAmendment {
+  id                     String    @id @default(cuid())
+  contractId             String
+  contract               Contract  @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  amendmentNo            String    @db.VarChar(60)
+  amendmentTypeCode      String    @db.VarChar(60)
+  status                 String    @db.VarChar(40)
+  reason                 String    @db.VarChar(1000)
+  sourceVersionNumber    Int
+  resultingVersionNumber Int?
+  requestedById          String
+  approvedAt             DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@unique([contractId, amendmentNo])
+  @@index([contractId, status, createdAt])
+}
+
+model ContractRenewal {
+  id                String                    @id @default(cuid())
+  contractId        String
+  contract          Contract                  @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  renewalTypeCode   String                    @db.VarChar(60)
+  status            String                    @db.VarChar(40)
+  renewalDate       DateTime
+  outcome           String?                   @db.VarChar(100)
+  renewedContractId String?
+  createdById       String
+  reminders         ContractRenewalReminder[]
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  @@index([renewalDate, status])
+  @@index([contractId, status, renewalDate])
+}
+
+model ContractRenewalReminder {
+  id         String          @id @default(cuid())
+  renewalId  String
+  renewal    ContractRenewal @relation(fields: [renewalId], references: [id], onDelete: Restrict)
+  daysBefore Int
+  dueAt      DateTime
+  status     String          @default("PENDING") @db.VarChar(40)
+  sentAt     DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@unique([renewalId, daysBefore])
+  @@index([status, dueAt])
+}
+
+model ContractPurchaseOrder {
+  id                String                   @id @default(cuid())
+  contractId        String
+  contract          Contract                 @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  poNumber          String                   @db.VarChar(100)
+  poDate            DateTime
+  currency          String                   @db.Char(3)
+  amount            Decimal                  @db.Decimal(19, 4)
+  remainingAmount   Decimal                  @db.Decimal(19, 4)
+  documentVersionId String?
+  documentVersion   ContractDocumentVersion? @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
+  createdById       String
+  createdAt         DateTime                 @default(now())
+
+  @@unique([contractId, poNumber])
+  @@index([contractId, poDate])
+}
+
+model ContractServiceOrder {
+  id                      String          @id @default(cuid())
+  businessKey             String?         @unique @db.VarChar(191)
+  contractId              String
+  contract                Contract        @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contractVersionId       String
+  contractVersion         ContractVersion @relation(fields: [contractVersionId], references: [id], onDelete: Restrict)
+  orderNo                 String          @unique @db.VarChar(60)
+  modeCode                String          @default("MANUAL") @db.VarChar(40)
+  status                  String          @db.VarChar(40)
+  prefillSnapshot         Json
+  targetCompletionAt      DateTime?
+  installationCompletedAt DateTime?
+  testingCompletedAt      DateTime?
+  handoverCompletedAt     DateTime?
+  completedAt             DateTime?
+  createdById             String
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  @@index([contractId, status, createdAt])
+  @@index([targetCompletionAt, completedAt, status])
+}
+
+model CustomerIncident {
+  id                 String            @id @default(cuid())
+  incidentNo         String            @unique @db.VarChar(60)
+  title              String            @db.VarChar(255)
+  customerId         String
+  customer           Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  ownerId            String
+  owner              User              @relation("CustomerIncidentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  organizationUnitId String?
+  organizationUnit   OrganizationUnit? @relation(fields: [organizationUnitId], references: [id], onDelete: SetNull)
+  severityCode       String            @db.VarChar(40)
+  statusCode         String            @db.VarChar(40)
+  openedAt           DateTime
+  slaDueAt           DateTime?
+  resolvedAt         DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([organizationUnitId, statusCode, updatedAt])
+  @@index([ownerId, statusCode, slaDueAt])
+  @@index([customerId, statusCode, updatedAt])
+  @@index([slaDueAt, resolvedAt])
+}
+
+model ContractCommandReceipt {
+  id             String   @id @default(cuid())
+  actorId        String
+  idempotencyKey String   @db.VarChar(191)
+  command        String   @db.VarChar(100)
+  contractId     String
+  contract       Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  resultVersion  Int
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey, command])
+  @@index([contractId, createdAt])
+}
+
+model ContractNumberSequence {
+  id        String   @id @db.VarChar(32)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model CpeFinanceEntry {
+  id String @id @default(cuid())
+  organizationUnitId String @db.VarChar(191)
+  projectId String? @db.VarChar(191)
+  project CpeProject? @relation(fields:[projectId], references:[id], onDelete:Restrict)
+  createdById String @db.VarChar(191)
+  kind String @db.VarChar(40)
+  name String @db.VarChar(255)
+  amount Decimal @db.Decimal(19,4)
+  dueAt DateTime
+  settledAt DateTime?
+  version Int @default(1)
+  @@index([organizationUnitId, kind, dueAt])
+  @@index([organizationUnitId, createdById])
+}

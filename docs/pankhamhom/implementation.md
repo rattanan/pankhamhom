@@ -1,0 +1,55 @@
+# Pankhamhom POC — scope and acceptance
+
+Active direction: owner request 2026-11-28 for a Pankhamhom demo and proposal using the supplied workbook and brand site. Target name: `pankhamhom.rattanan.dev`. The owner subsequently authorized Git push, deployment to ssh ntop:/opt/apps/pankhamhom, Nginx/PM2/Certbot and a test user. See deployment.md for execution status. Prior NTOP/CPE contracts, routes, data and historical migrations are retained.
+
+## Changed files
+
+| Files | Change |
+|---|---|
+| `app/page.tsx`, `app/layout.tsx`, `app/sign-in/*` | Default workspace, metadata/icon, scoped CSS |
+| `components/pankhamhom/workspace.tsx` | Six views, filters, charts, tables, source quality, printable proposal |
+| `components/pankhamhom/scenario.tsx` | What-if slider, assumptions download, print button |
+| `components/pankhamhom/workspace.css` | Brand, responsive layout, keyboard focus and print styles |
+| `lib/pankhamhom/model.ts`, `data.ts` | Validated query, calculations, list behavior, private server-only read model |
+| `scripts/import-pankhamhom.py` | Reproducible import and independent source controls |
+| `public/pankhamhom/*` | Original logo/product imagery from https://www.pankhamhom.com/ |
+| `tests/unit/pankhamhom.test.ts` | Synthetic validation and optional local reconciliation |
+| `package.json`, `package-lock.json` | Name and data import command |
+| `.gitignore` | Keep workbook private |
+| `README.md`, `docs/pankhamhom/*`, baseline headers | Direction, setup, proposal and rollout boundary |
+
+## Acceptance
+
+| Criterion | Verification |
+|---|---|
+| Pankhamhom default workspace and brand | Root, six menus, metadata, original assets |
+| Metrics derive from supplied data | Money reconciles to independent source footers |
+| Population/period accurate | 58 stores, 687 products; actuals 1–7 Aug, plans 1–8 Aug 2025 |
+| Server date/store/category filtering | Combined filters, validation, clamping and reversed ranges |
+| Search/sort/numbered pages | Shared primitives, allowlist, deterministic ties, eight rows, empty/reset state |
+| Branch/product drilldown and what-if | Scoped branch products, item detail, exact rounding, assumption download |
+| Actuals and assumptions distinguished | Unconnected ERP/POS, source limitations, historical and what-if labels |
+| Proposal addresses business problem | Platform choices, pilot/control, rollout, KPIs and data checklist |
+| Legacy retained | Legacy API/schema/auth/domain unchanged; isolated POC authentication added; no migration |
+| Mobile/accessibility | Semantic tables, aria-sort/current, focus/skip link, responsive and print CSS |
+
+## Data evidence
+
+SHA-256: `fb3b7bcadfd463f5d98f9068d43c8a78c990fdcbbcb0dde1455edf452c4eed51`.
+
+| Tab | Rows | Dates | Amount |
+|---|---:|---|---:|
+| SALE | 50,002 | 1–7 Aug 2025 | ฿8,019,899 |
+| WASTE | 8,580 | 1–7 Aug 2025 | ฿470,716 |
+| DO | 39,730 | 1–8 Aug 2025 | quantities retained at item grain |
+| FORECAST | 41,831 | 1–8 Aug 2025 | quantities retained at item grain |
+
+Additional rows on repeated day/store/item keys: SALE 3, WASTE 1,541, DO/FORECAST 0. These are not assumed erroneous duplicates. There are signed adjustments and 11 waste-unit spellings. TR07/TR06 lack a supplied dictionary. Waste/sales = 470,716 / 8,019,899 = 5.87%. No sale rows on 8 Aug is not proven zero revenue.
+
+## Verification and limitations
+
+Final quality gate and browser results are recorded below. Real-DB suites require an isolated test DB; no DB, ERP or POS connections are configured for this POC.
+
+Analytics at `/` now require a signed session, active capability, dataset fingerprint and branch allowlist. Test accounts use private file configuration and bcrypt hashes. Authentication success/denial/logout/provisioning append private audit evidence. Legacy DB auth is unchanged and Pankhamhom cookies do not grant legacy API access. Nginx excludes retained template routes. Import is offline and requires server restart. In-memory aggregation covers this finite 66,919-fact sample; production needs indexed queries and worker ingestion. Scenarios download locally and do not persist business decisions. Operational approval/tasks, forecasting, AI, actual savings attribution and write-back remain future work. No migration is required.
+
+Additional files for authorized deployment: `lib/pankhamhom/access-policy.ts`, `session-policy.ts`, `auth.ts`, `components/pankhamhom/sign-in-form.tsx`, `scripts/provision-pankhamhom.mjs`, `tests/unit/pankhamhom-auth.test.ts`, `.env.example`, `deploy/*` and `docs/pankhamhom/deployment.md`.
