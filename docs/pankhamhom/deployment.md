@@ -44,3 +44,11 @@ ssh -t ntop 'sudo bash /opt/apps/pankhamhom/deploy/configure-nginx.sh'
 ```
 
 The isolated Nginx check parsed the configuration successfully; its bind check required elevated permission for port 80, so full `nginx -t` remains part of the privileged script. After operator completion, verify the public URL, TLS, HTTP redirect, root login redirect, actual test-account login and legacy-route 404 before marking deployment complete. No claim of public TLS readiness is made at this checkpoint.
+
+## AI Assistant release — 2026-11-28
+
+Application revision `fd74674df66fe82a8c01b797845cd506db1f73e1` is live on `ntop:/opt/apps/pankhamhom`. The release was built in private staging before activation. Server lint, typecheck, tests and build passed. Lint had seven existing warnings. Tests passed 851 with 35 skipped, including the optional data reconciliation skipped in staging. The local suite with the data fixture passed 852 with 34 skipped.
+
+Only PM2 `pankhamhom` was restarted and PM2 state was saved. PID and start time for the other 17 processes were verified. The previous build and revision marker are retained under `/opt/apps/pankhamhom-private/backups/ai-release-fd74674.OArUA3`. The existing AI provider configuration in `.env.production.local` was used. This release required no migration, seed or Nginx change.
+
+Public HTTP redirects to HTTPS. On HTTPS, sign-in returned 200, anonymous root redirected to sign-in and the retained assistant API route returned 404. Chromium verified real sign-in, the Secure/HttpOnly session cookie, opening the mobile balloon, an answer from the configured provider for the Proposal guidance prompt, keyboard focus return and logout.
