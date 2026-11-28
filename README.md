@@ -51,3 +51,7 @@ Requested target: **pankhamhom.rattanan.dev**. The owner authorized Git push and
 Deploy instructions: [Pankhamhom runbook](docs/pankhamhom/deployment.md). PM2 `pankhamhom` binds only `127.0.0.1:3017`. Nginx publishes only Pankhamhom entry points and assets; legacy APIs/routes are not published. Customer workbook/read model and account/audit files remain private and outside Git. Do not reuse historical CPE deployment commands.
 
 Production integration, persisted tasks, AI ordering, ERP/POS write-back and measured savings are not implemented. Existing NTOP/CPE routes and data are retained; root branding and default workspace now use Pankhamhom.
+
+## Verified deployment checkpoint
+
+Source `b5ef860` is pushed and running under PM2 on `ssh ntop` at `/opt/apps/pankhamhom`, port 3017. Data and the read-only test account are private. Lint/typecheck/build passed; **848 tests passed, 34 opt-in skipped**. Server login/logout and totals were verified via SSH tunnel. **Public Nginx/HTTPS activation is pending interactive sudo**; the exact command is in the [deployment runbook](docs/pankhamhom/deployment.md). No database migration was performed.

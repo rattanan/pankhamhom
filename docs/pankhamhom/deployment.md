@@ -31,4 +31,16 @@ Retain the pre-release Git revision and previous domain config in private backup
 
 ## Status
 
-Deployment is in progress. Final source revision, validation, public URL/TLS result and any required operator action will be recorded after execution. Preflight confirmed existing server checkout is clean at initial commit, Node 22, PM2, Nginx and Certbot are installed. The rattanan SSH account requires interactive sudo authentication for Nginx/Certbot.
+Application revision `b5ef860` is pushed to origin/main and pulled into `/opt/apps/pankhamhom`. Locked dependencies and Prisma client generated, with no migrations. After owner approval of the specific data transfer, the workbook was uploaded to private storage, its 66,919-fact model imported, and one read-only scoped account provisioned. Credentials are in private `test-access.txt`, never Git.
+
+Local lint/typecheck/tests/build passed. Lint retains seven pre-existing prospect warnings and zero errors. Local and final server tests: **848 passed, 34 opt-in skipped**. Server build passed. PM2 `pankhamhom` is online, bound to loopback port 3017, and PM2 state is saved. All 17 pre-existing process IDs and start times were unchanged.
+
+Server HTTP: `/sign-in` 200, anonymous `/` 307. Browser QA through an encrypted SSH tunnel verified the actual server test-account login, exact headline totals, what-if download acknowledgement and logout. Local browser QA additionally verified wrong-password denial, combined branch/category filters, sorting, pagination, branch-to-product drilldown, item details, empty/reset state, proposal, and 390px responsive width without document overflow. Download completion was not confirmed by the browser automation event API; the actual button action and acknowledgement were verified. Screenshots and credentials remain outside Git.
+
+**Pending operator action:** the rattanan account requires interactive sudo authentication. The app is ready, but Nginx vhost activation, Certbot issuance and public HTTPS verification are not complete. Run:
+
+```bash
+ssh -t ntop 'sudo bash /opt/apps/pankhamhom/deploy/configure-nginx.sh'
+```
+
+The isolated Nginx check parsed the configuration successfully; its bind check required elevated permission for port 80, so full `nginx -t` remains part of the privileged script. After operator completion, verify the public URL, TLS, HTTP redirect, root login redirect, actual test-account login and legacy-route 404 before marking deployment complete. No claim of public TLS readiness is made at this checkpoint.
