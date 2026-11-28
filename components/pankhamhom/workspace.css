@@ -19,3 +19,80 @@
 @media print{.pk-sidebar,.pk-topbar,.pk-page-title>.pk-button,.pk-proposal-hero .pk-button,.pk-filters,.pk-footer,.pk-table-search,.pk-app .table-pagination{display:none!important}.pk-main-wrap{margin:0;width:100%}.pk-main{padding:0}.pk-app{background:white;display:block;font-size:12px}.pk-panel,.pk-action-card,.pk-roadmap article,.pk-success,.pk-proposal-hero{break-inside:avoid}.pk-proposal-hero{background:#244e3e!important;print-color-adjust:exact}.pk-main h2{font-size:22px}.pk-main .pk-action-grid{grid-template-columns:repeat(3,1fr)}.pk-main .pk-roadmap{grid-template-columns:repeat(2,1fr)}.pk-main .pk-proposal-source{font-size:9px}.pk-proposal-dessert{display:none}.pk-proposal-hero:has(.pk-proposal-dessert){padding-right:25px}}
 .pk-user-name{font-size:12px;color:#7b8f70}.pk-sign-in{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;min-height:100vh;padding:50px max(25px,calc((100vw - 1150px)/2));gap:80px;background:#f5f7f0}.pk-sign-in-story{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:35px;position:relative;padding-bottom:80px}.pk-sign-in-story>img:first-child{max-width:210px;height:auto}.pk-sign-in-story h1{font-size:42px;font-weight:500;line-height:1.65;letter-spacing:-1px;margin:18px 0;color:#28513e}.pk-sign-in-story p{font-size:16px;color:#819574;line-height:2}.pk-sign-in-story .pk-tag{color:#9aa77b;font-size:10px}.pk-sign-in-photo{position:absolute;right:-45px;bottom:0;opacity:.22;width:220px;height:290px;object-fit:cover;border-radius:50%;pointer-events:none}.pk-sign-in-card{position:relative;background:white;border:1px solid #e2e8d9;border-radius:18px;padding:40px;box-shadow:0 12px 45px #233c2b06}.pk-sign-in-card h2{font-size:30px;font-weight:500;margin:12px 0 6px}.pk-sign-in-card>p{font-size:14px;color:#8b9b7e}.pk-sign-in-form{display:grid;gap:10px;margin-top:30px}.pk-sign-in-form label{font-size:14px;color:#698358}.pk-sign-in-form input{width:100%;border:1px solid #dbe3d1;border-radius:7px;padding:12px;background:#fff;color:#263b32;min-height:46px;margin-bottom:12px}.pk-sign-in-form button{font-size:15px;min-height:46px;margin-top:10px}.pk-sign-in-form button:disabled{opacity:.6;cursor:wait}.pk-sign-in-form>p{font-size:13px;color:#a34f3f;line-height:1.8;background:#fcf2ef;padding:12px;border-radius:7px}.pk-sign-in-form small{text-align:center;color:#95a387;font-size:12px;line-height:1.9;margin-top:14px}@media(max-width:760px){.pk-sign-in{display:block;padding:30px 20px}.pk-sign-in-story{padding:0 10px 25px;gap:18px}.pk-sign-in-story h1{font-size:28px;margin:12px 0}.pk-sign-in-story p{font-size:14px}.pk-sign-in-story>img:first-child{width:160px}.pk-sign-in-photo{display:none}.pk-sign-in-card{padding:28px}.pk-user-name{display:none}.pk-topbar-right{gap:7px}.pk-topbar .pk-button{font-size:11px;min-height:29px;padding:4px 8px}}
 @media(max-width:700px){.pk-proposal-dessert{display:none}}
+
+.pk-app .pk-ai-chat {
+  --primary: #214c3e;
+  --primary-hover: #306752;
+  --primary-foreground: #fff;
+  --surface-subtle: #f3f6f0;
+  --surface-input: #fff;
+}
+
+.pk-app .pk-ai-chat .ai-chat-trigger {
+  border-color: #356652;
+  background: linear-gradient(145deg, #35725a, var(--primary));
+  box-shadow: 0 9px 28px rgb(33 76 62 / .28);
+}
+
+.pk-app .pk-ai-chat .ai-chat-trigger > span {
+  border-color: #f7f8f4;
+  background: #d8bb7d;
+  color: #263b32;
+}
+
+.pk-app .pk-ai-chat .ai-chat-panel {
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+}
+
+.pk-app .pk-ai-chat .ai-chat-head {
+  border-color: #c7d9c9;
+  background: linear-gradient(115deg, #f1f6ed, #d4e4d5);
+  color: #214c3e;
+}
+
+.pk-app .pk-ai-chat .ai-chat-head small,
+.pk-app .pk-ai-chat .ai-chat-head > button,
+.pk-app .pk-ai-chat .ai-chat-context svg {
+  color: #355e4b;
+}
+
+.pk-app .pk-ai-chat .ai-chat-avatar {
+  background: #214c3e;
+  color: #e3c98d;
+}
+
+.pk-app .pk-ai-chat .ai-chat-message-icon,
+.pk-app .pk-ai-chat .ai-chat-message.user p,
+.pk-app .pk-ai-chat .ai-chat-suggestions button {
+  border-color: #c7d9c9;
+  background: #e9f1e6;
+  color: #214c3e;
+}
+
+.pk-app .pk-ai-chat .ai-chat-suggestions button:hover {
+  background: #d5e5d4;
+}
+
+.pk-app .pk-ai-chat .ai-chat-head strong { font-size: 16px; }
+.pk-app .pk-ai-chat .ai-chat-message p,
+.pk-app .pk-ai-chat .ai-chat-form textarea { font-size: 14px; }
+.pk-app .pk-ai-chat .ai-chat-context,
+.pk-app .pk-ai-chat .ai-chat-suggestions button,
+.pk-app .pk-ai-chat .ai-chat-error,
+.pk-app .pk-ai-chat .ai-chat-panel > footer { font-size: 12px; }
+.pk-app .pk-ai-chat .ai-chat-error { margin: 0 15px 9px; }
+.pk-app .pk-ai-chat .ai-chat-form { border-color: #c7d9c9; }
+.pk-app .pk-ai-chat .ai-chat-form:focus-within {
+  border-color: #408367;
+  box-shadow: 0 0 0 3px rgb(64 131 103 / .18);
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .pk-app .pk-ai-chat .ai-chat-head { min-height: 54px; padding-block: 6px; }
+  .pk-app .pk-ai-chat .ai-chat-messages { padding-block: 8px; }
+}
+
+@media (max-width: 600px) {
+  .pk-app .pk-ai-chat .ai-chat-form textarea { font-size: 16px; }
+}

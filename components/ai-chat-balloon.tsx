@@ -18,16 +18,24 @@ type ChatMessage = {
 
 const quickQuestions = ["สรุปข้อมูลหน้านี้", "มีสิ่งที่ต้องติดตามไหม", "หน้านี้ใช้งานอย่างไร"] as const;
 
+type Conversation = Pick<ChatMessage, "role" | "content">[];
+export type PageChatResult = { answer: string; sources?: PageAssistantSource[] } | { status: number };
+type WorkspaceChat = {
+  name: string;
+  welcome: string;
+  questions: readonly string[];
+};
+
 function normalizeVisiblePageText(value: string) {
   return value.replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 16_000);
 }
 
-function welcomeMessage(pageLabel: string): ChatMessage {
+function welcomeMessage(pageLabel: string, welcome?: string): ChatMessage {
   return {
     id: "welcome",
     role: "assistant",
     localOnly: true,
-    content: `สวัสดีครับ ผมช่วยสรุปข้อมูลในหน้า${pageLabel ? ` “${pageLabel}”` : "นี้"} ตอบคำถามจากสิ่งที่แสดง และแนะนำวิธีใช้งานจาก Help Center ได้`,
+    content: welcome ?? `สวัสดีครับ ผมช่วยสรุปข้อมูลในหน้า${pageLabel ? ` “${pageLabel}”` : "นี้"} ตอบคำถามจากสิ่งที่แสดง และแนะนำวิธีใช้งานจาก Help Center ได้`,
   };
 }
 
@@ -42,22 +50,40 @@ function visiblePageContext(pageLabel: string) {
 
 function errorMessage(status: number) {
   if (status === 401) return "Session หมดอายุ กรุณาเข้าสู่ระบบใหม่";
+  if (status === 403) return "บัญชีนี้ไม่มีสิทธิ์เข้าถึงข้อมูลสำหรับคำถามนี้";
+  if (status === 429) return "ส่งคำถามถี่เกินไป กรุณารอสักครู่แล้วลองใหม่";
   if (status === 400) return "ไม่สามารถส่งคำถามนี้ได้ กรุณาตรวจว่าไม่มีรหัสผ่านหรือข้อมูลลับ แล้วลองใหม่";
   if (status === 503) return "AI ยังไม่พร้อมใช้งานในขณะนี้ คุณยังใช้งานส่วนอื่นของระบบได้ตามปกติ";
   return "เกิดข้อผิดพลาดในการตอบคำถาม กรุณาลองใหม่อีกครั้ง";
 }
 
-export function AiChatBalloon({ pageLabel }: { pageLabel: string }) {
+async function askPortal(pageLabel: string, pathname: string, question: string, conversation: Conversation): Promise<PageChatResult> {
+  const response = await fetch("/api/v1/ai/page-assistant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, pathname, ...visiblePageContext(pageLabel), conversation }),
+  });
+  if (!response.ok) return { status: response.status };
+  const payload = await response.json() as { data?: { answer?: string; sources?: PageAssistantSource[] } };
+  return payload.data?.answer ? { answer: payload.data.answer, sources: payload.data.sources } : { status: 502 };
+}
+
+export function AiChatBalloon({ pageLabel, workspace, askAction }: {
+  pageLabel: string;
+  workspace?: WorkspaceChat;
+  askAction?: (question: string, conversation: Conversation) => Promise<PageChatResult>;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [welcomeMessage(pageLabel)]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [welcomeMessage(pageLabel, workspace?.welcome)]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
@@ -89,36 +115,34 @@ export function AiChatBalloon({ pageLabel }: { pageLabel: string }) {
 
   const ask = async (nextQuestion: string) => {
     const trimmed = nextQuestion.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || sendingRef.current) return;
+    sendingRef.current = true;
     const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: trimmed };
-    const history = messages.filter((message) => !message.localOnly).slice(-8).map(({ role, content }) => ({ role, content }));
+    const history = messages.filter((message) => !message.localOnly).slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 3_000) }));
     setMessages((value) => [...value, userMessage]);
     setQuestion("");
     setError("");
     setLoading(true);
     try {
-      const context = visiblePageContext(pageLabel);
-      const response = await fetch("/api/v1/ai/page-assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed, pathname, ...context, conversation: history }),
-      });
-      const payload = await response.json() as { data?: { answer?: string; sources?: PageAssistantSource[] } };
-      if (!response.ok || !payload.data?.answer) throw new Error(String(response.status));
-      setMessages((value) => [...value, { id: crypto.randomUUID(), role: "assistant", content: payload.data!.answer!, sources: payload.data!.sources }]);
-    } catch (caught) {
-      const status = caught instanceof Error ? Number(caught.message) : 0;
-      setError(errorMessage(status));
+      const result = askAction ? await askAction(trimmed, history) : await askPortal(pageLabel, pathname, trimmed, history);
+      if ("status" in result) {
+        setError(errorMessage(result.status));
+        return;
+      }
+      setMessages((value) => [...value, { id: crypto.randomUUID(), role: "assistant", content: result.answer, sources: result.sources }]);
+    } catch {
+      setError(errorMessage(0));
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
 
-  return <div className={`ai-chat ${open ? "open" : ""}`}>
+  return <div className={`ai-chat${workspace ? " pk-ai-chat" : ""}${open ? " open" : ""}`}>
     {open && <section id="ai-chat-panel" className="ai-chat-panel" role="dialog" aria-modal="false" aria-labelledby="ai-chat-title">
       <header className="ai-chat-head">
         <span className="ai-chat-avatar"><Bot aria-hidden="true"/></span>
-        <div><strong id="ai-chat-title">{PRODUCT.assistantName}</strong><small><span aria-hidden="true"/>พร้อมช่วยอ่านหน้านี้</small></div>
+        <div><strong id="ai-chat-title">{workspace?.name ?? PRODUCT.assistantName}</strong><small>{workspace ? "ผู้ช่วยอ่านข้อมูล" : <><span aria-hidden="true"/>พร้อมช่วยอ่านหน้านี้</>}</small></div>
         <button type="button" onClick={close} aria-label="ปิด AI Assistant"><X/></button>
       </header>
       <div className="ai-chat-context"><Sparkles aria-hidden="true"/><span>กำลังอ้างอิงหน้า <strong>{pageLabel}</strong></span></div>
@@ -130,14 +154,14 @@ export function AiChatBalloon({ pageLabel }: { pageLabel: string }) {
         {loading && <article className="ai-chat-message assistant typing"><span className="ai-chat-message-icon"><Bot aria-hidden="true"/></span><div aria-label="AI กำลังตอบ"><i/><i/><i/></div></article>}
         <div ref={messagesEndRef}/>
       </div>
-      {messages.length === 1 && <div className="ai-chat-suggestions" aria-label="คำถามแนะนำ">{quickQuestions.map((item) => <button type="button" key={item} onClick={() => void ask(item)} disabled={loading}>{item}</button>)}</div>}
+      {messages.length === 1 && <div className="ai-chat-suggestions" aria-label="คำถามแนะนำ">{(workspace?.questions ?? quickQuestions).map((item) => <button type="button" key={item} onClick={() => void ask(item)} disabled={loading}>{item}</button>)}</div>}
       {error && <p className="ai-chat-error" role="alert">{error}</p>}
       <form className="ai-chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
         <label className="sr-only" htmlFor="ai-chat-question">ถามเกี่ยวกับหน้าปัจจุบัน</label>
-        <textarea id="ai-chat-question" ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(question); } }} placeholder="ถามเกี่ยวกับข้อมูลหรือวิธีใช้หน้านี้…" maxLength={1_000} rows={1}/>
+        <textarea id="ai-chat-question" ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(question); } }} placeholder="ถามเกี่ยวกับข้อมูลหรือวิธีใช้หน้านี้…" maxLength={1_000} rows={1}/>
         <button type="submit" aria-label="ส่งคำถาม" disabled={loading || !question.trim()}><Send/></button>
       </form>
-      <footer>AI อาจตอบผิดพลาด โปรดตรวจสอบข้อมูล · ไม่แก้ไขข้อมูลในระบบ</footer>
+      <footer>{workspace && <>ส่งคำถามและข้อมูลสรุปที่เกี่ยวข้องให้ผู้ให้บริการ AI<br/></>}AI อาจตอบผิดพลาด โปรดตรวจสอบข้อมูล · ไม่แก้ไขข้อมูลในระบบ</footer>
     </section>}
     <button ref={triggerRef} type="button" className="ai-chat-trigger" aria-label={open ? "ปิด AI Assistant" : "เปิด AI Assistant"} aria-expanded={open} aria-controls="ai-chat-panel" onClick={() => setOpen((value) => !value)}>
       {open ? <X aria-hidden="true"/> : <MessageCircle aria-hidden="true"/>}<span>AI</span>
