@@ -52,3 +52,9 @@ Application revision `fd74674df66fe82a8c01b797845cd506db1f73e1` is live on `ntop
 Only PM2 `pankhamhom` was restarted and PM2 state was saved. PID and start time for the other 17 processes were verified. The previous build and revision marker are retained under `/opt/apps/pankhamhom-private/backups/ai-release-fd74674.OArUA3`. The existing AI provider configuration in `.env.production.local` was used. This release required no migration, seed or Nginx change.
 
 Public HTTP redirects to HTTPS. On HTTPS, sign-in returned 200, anonymous root redirected to sign-in and the retained assistant API route returned 404. Chromium verified real sign-in, the Secure/HttpOnly session cookie, opening the mobile balloon, an answer from the configured provider for the Proposal guidance prompt, keyboard focus return and logout.
+
+## Waste pilot simulator and branch drilldown — 2026-12-07
+
+Application revision `bcdf291f1ccb55efc90224225dd9ce00169acda1` is live on `ntop:/opt/apps/pankhamhom`. The release passed lint (seven existing warnings), typecheck, tests (855 passed, 34 skipped), and production build in private staging with the existing read model. Activation restarted only PM2 `pankhamhom`, saved PM2 state, and verified that the other 17 processes retained their PIDs and start times. The previous build and revision are retained at `/opt/apps/pankhamhom-private/backups/waste-release-bcdf291.qJc5io`. This release required no database migration, data import or Nginx change.
+
+Public HTTP redirected to HTTPS, anonymous root redirected to sign-in, sign-in returned 200, and the legacy assistant API returned 404. Chromium at 390px verified test-account login, Secure/HttpOnly session cookie, pilot scope controls and file download, branch → category → SKU navigation with the date filter preserved, and logout.
