@@ -9,6 +9,10 @@ export type Query = Record<string, string | string[] | undefined>;
 export const views = ["overview", "branches", "products", "planning", "connections", "proposal"] as const;
 export type View = typeof views[number];
 export type Filters = { view: View; start: string; end: string; branch: string; category: string; q: string; sort: string; order: "asc" | "desc"; page: number };
+export type TableKind = "branches" | "categories" | "products";
+export function branchTableKind({ branch, category }: Filters): TableKind {
+  return !branch ? "branches" : category ? "products" : "categories";
+}
 export const categoryNames: Record<string, string> = { SB: "เบเกอรี่", SC: "เค้กชิ้น", CA: "อุปกรณ์ / เทียน", TD: "ขนมไทย", CK: "เค้ก", DR: "เครื่องดื่ม" };
 export const categoryName = (code: string) => categoryNames[code] ? `${categoryNames[code]} (${code})` : `หมวด ${code}`;
 const sortKeys = ["name", "sale", "waste", "rate", "delivery", "forecast"];
@@ -55,13 +59,18 @@ function add(target: Aggregate, r: Fact) {
   target.deliveryRows += r[7] === null ? 0 : 1; target.forecastRows += r[8] === null ? 0 : 1;
   target.rate = wasteRate(target.sale, target.waste);
 }
+function inScope(filters: Filters, [date, branch]: Fact, category: string) {
+  return date >= filters.start && date <= filters.end
+    && (!filters.branch || branch === filters.branch)
+    && (!filters.category || category === filters.category);
+}
 export function summarize(data: Dataset, filters: Filters) {
   const branches = new Map<string, Aggregate>(), products = new Map<string, Aggregate>(), daily = new Map<string, Aggregate>(), categories = new Map<string, Aggregate>();
   const total = empty("total", "รวม");
   let facts = 0;
   for (const r of data.rows) {
     const p = data.products[r[2]];
-    if (r[0] < filters.start || r[0] > filters.end || (filters.branch && r[1] !== filters.branch) || (filters.category && p.category !== filters.category)) continue;
+    if (!inScope(filters, r, p.category)) continue;
     facts++; add(total, r);
     for (const [map, key, name, category] of [[branches, r[1], `สาขา ${r[1]}`, ""], [products, r[2], p.name, p.category], [daily, r[0], r[0], ""], [categories, p.category, categoryName(p.category), p.category]] as const) {
       if (!map.has(key)) map.set(key, empty(key, name, category));
@@ -84,9 +93,60 @@ export function listRows(rows: Aggregate[], filters: Filters) {
   const page = Math.min(filters.page, totalPages);
   return { rows: matched.slice((page - 1) * pageSize, page * pageSize), page, total: matched.length, totalPages };
 }
-/** Exact satang, half-up rounding. Scenario only; never a claim of recovered profit. */
-export function scenario(waste: number, reduction: number) {
-  if (!Number.isSafeInteger(waste) || waste < 0 || !Number.isInteger(reduction) || reduction < 0 || reduction > 100) throw new Error("Invalid scenario inputs");
-  const avoided = Number((BigInt(waste) * BigInt(reduction) + BigInt(50)) / BigInt(100));
-  return { avoided, remaining: waste - avoided };
+export type WastePilot = {
+  branch: string; category: string; sale: number; waste: number;
+  referenceRate: number; observedDays: number; highDays: number;
+  peakAvoided: number; allAvoided: number;
+};
+
+export function wastePilots(data: Dataset, filters: Filters): WastePilot[] {
+  const groups = new Map<string, { branch: string; category: string; days: Map<string, Aggregate> }>();
+  for (const row of data.rows) {
+    const [date, branch, item] = row;
+    const { category } = data.products[item];
+    if (!inScope(filters, row, category)) continue;
+
+    const key = JSON.stringify([branch, category]);
+    let group = groups.get(key);
+    if (!group) {
+      group = { branch, category, days: new Map() };
+      groups.set(key, group);
+    }
+    let day = group.days.get(date);
+    if (!day) {
+      day = empty(date, date);
+      group.days.set(date, day);
+    }
+    add(day, row);
+  }
+
+  const pilots: WastePilot[] = [];
+  for (const { branch, category, days } of groups.values()) {
+    const observed = [...days.values()].filter(day => day.sale > 0 && day.wasteRows > 0 && day.waste >= 0);
+    if (observed.length < 3) continue;
+
+    observed.sort((a, b) => {
+      const difference = BigInt(a.waste) * BigInt(b.sale) - BigInt(b.waste) * BigInt(a.sale);
+      return difference < BigInt(0) ? -1 : difference > BigInt(0) ? 1 : a.id.localeCompare(b.id);
+    });
+    // The upper middle observation gives a conservative reference for an even number of days.
+    const reference = observed[Math.floor(observed.length / 2)];
+    const denominator = BigInt(reference.sale);
+    const excess = observed.map(day => {
+      const target = (BigInt(day.sale) * BigInt(reference.waste) + denominator / BigInt(2)) / denominator;
+      // Keep amounts in whole satang and leave days already at or below the reference alone.
+      return target < BigInt(day.waste) ? day.waste - Number(target) : 0;
+    });
+    pilots.push({
+      branch, category,
+      sale: observed.reduce((sum, day) => sum + day.sale, 0),
+      waste: observed.reduce((sum, day) => sum + day.waste, 0),
+      referenceRate: reference.waste / reference.sale * 100,
+      observedDays: observed.length,
+      highDays: excess.filter(value => value > 0).length,
+      peakAvoided: Math.max(...excess),
+      allAvoided: excess.reduce((sum, value) => sum + value, 0),
+    });
+  }
+  return pilots.sort((a, b) => b.allAvoided - a.allAvoided || a.branch.localeCompare(b.branch) || a.category.localeCompare(b.category));
 }

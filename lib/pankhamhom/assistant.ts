@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { scopeDataset, type PkhAccount } from "./access-policy";
-import { listRows, parseFilters, percent, summarize, views, type Aggregate, type Dataset, type Query } from "./model";
+import { branchTableKind, listRows, parseFilters, percent, summarize, views, type Aggregate, type Dataset, type Query } from "./model";
 import { AiOutputValidationError, buildIsolatedPrompt, validateAiInput } from "../ai/safety-policy";
 import type { OpenAiCompatibleClient } from "../ai/openai-compatible-client";
 
@@ -8,9 +8,9 @@ export const WORKSPACE_ASSISTANT_PROMPT_VERSION = "pankhamhom-page-assistant.v1"
 
 const guidance = {
   overview: "ภาพรวมยอดขาย ของเสีย แนวโน้มรายวัน และหมวดที่มีมูลค่าของเสียสูง",
-  branches: "ตารางรายสาขา ค้นจากรหัสสาขา เรียงตามมูลค่าของเสีย และเลือกสาขาเพื่อดูสินค้า",
+  branches: "ค้นจากรหัสสาขา แล้วเลือกสาขาเพื่อดูของเสียตามประเภทสินค้า เลือกประเภทเพื่อดูรายสินค้า",
   products: "ตารางสินค้า ค้นจากรหัส ชื่อ หรือหมวด และเปิดดูรายละเอียดสินค้า",
-  planning: "จำลองผลลดของเสียจากฐานที่เลือกและดาวน์โหลดสมมติฐาน ตัวเลขจำลองไม่ใช่ผลประหยัดจริง",
+  planning: "เลือกสาขาและประเภทสินค้าเพื่อจำลองผลลดของเสียเทียบกับระดับที่เคยทำได้ในประวัติ เลือกจำลองวันที่เสียเกินฐานมากที่สุดหรือทุกวันที่เกินฐานได้ ผลจำลองบนหน้าใช้มูลค่าจากไฟล์",
   connections: "ข้อมูลย้อนหลังจาก Excel ยังไม่ได้เชื่อม ERP หรือ POS รายละเอียดต้นฉบับจำกัดตามสิทธิ์",
   proposal: "ข้อเสนอเริ่มจากนำร่อง เปรียบเทียบกับ baseline และกลุ่มเปรียบเทียบ วัดของเสียควบคู่ยอดขายและสินค้าขาด",
 };
@@ -75,8 +75,9 @@ export function buildWorkspaceContext(data: Dataset, account: PkhAccount, query:
   }
   if (view === "planning") return context;
 
-  const table = listRows(view === "branches" ? summary.branches : summary.products, filters);
-  const selected = view === "products" ? summary.products.find((row) => row.id === query.item) : undefined;
+  const kind = view === "branches" ? branchTableKind(filters) : "products";
+  const table = listRows(summary[kind], filters);
+  const selected = kind === "products" ? summary.products.find((row) => row.id === query.item) : undefined;
   return {
     ...context,
     table: { page: table.page, matches: table.total, rows: table.rows.map(tableMetrics) },

@@ -8,7 +8,7 @@ Active direction: owner request 2026-11-28 for a Pankhamhom demo and proposal us
 |---|---|
 | `app/page.tsx`, `app/layout.tsx`, `app/sign-in/*` | Default workspace, metadata/icon, scoped CSS |
 | `components/pankhamhom/workspace.tsx` | Six views, filters, charts, tables, source quality, printable proposal |
-| `components/pankhamhom/scenario.tsx` | What-if slider, assumptions download, print button |
+| `components/pankhamhom/scenario.tsx` | Waste-reduction pilot simulator, scenario download, print button |
 | `components/pankhamhom/workspace.css` | Brand, responsive layout, keyboard focus and print styles |
 | `lib/pankhamhom/model.ts`, `data.ts` | Validated query, calculations, list behavior, private server-only read model |
 | `scripts/import-pankhamhom.py` | Reproducible import and independent source controls |
@@ -27,7 +27,7 @@ Active direction: owner request 2026-11-28 for a Pankhamhom demo and proposal us
 | Population/period accurate | 58 stores, 687 products; actuals 1–7 Aug, plans 1–8 Aug 2025 |
 | Server date/store/category filtering | Combined filters, validation, clamping and reversed ranges |
 | Search/sort/numbered pages | Shared primitives, allowlist, deterministic ties, eight rows, empty/reset state |
-| Branch/product drilldown and what-if | Scoped branch products, item detail, exact rounding, assumption download |
+| Branch/product drilldown and what-if | Authorized branch → product category → SKU and item detail, historical waste benchmark, exact satang rounding and scenario download |
 | Actuals and assumptions distinguished | Unconnected ERP/POS, source limitations, historical and what-if labels |
 | Proposal addresses business problem | Platform choices, pilot/control, rollout, KPIs and data checklist |
 | Legacy retained | Legacy API/schema/auth/domain unchanged; isolated POC authentication added; no migration |
@@ -67,3 +67,10 @@ The Server Action revalidates the Pankhamhom session and dataset scope on every 
 Set `OPENAI_API_URL`, `OPENAI_API_KEY` and `OPENAI_MODEL` in the existing server-only `.env.production.local` for an approved OpenAI-compatible provider. When these are missing or the provider is unavailable, the balloon displays an error and the workspace remains usable. The Server Action uses the existing root route. No migration or new public proxy route is required.
 
 Verified on a local production build in Chromium with a local mock provider. The check covered login, all six views, focus and Escape, portrait and landscape layouts, filtered context, follow-up and provider outage. The production provider was outside this verification.
+
+
+## Waste pilot simulator and branch drilldown
+
+The planning view ranks up to 12 branch/category pairs by modeled avoidable waste within the selected dates and authorized scope. It uses days with positive net sales and a recorded nonnegative net waste amount for that pair. With at least three eligible days, it takes the middle observed daily waste-to-sales ratio (the upper middle with an even count) as the reference. At each eligible day’s actual sales, it rounds the reference waste to the nearest satang. It models the excess above that level for either the single worst day or every day above the reference. The display and download compare actual and modeled waste for the eligible days at unchanged sales. This is a retrospective pilot hypothesis based on WasteAmt. Actual spend avoided requires verified costs, and the pilot tracks sales and stockouts as well as waste.
+
+Click a branch in Branch Performance to see category totals and click a category to see SKUs and product detail within that branch and date range. Each level uses server-side search, sorting and eight-row pagination. Breadcrumb links return to broader levels. The assistant uses the active table level and scoped detail. No migration or additional configuration is required.

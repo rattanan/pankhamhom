@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
-import { filterParams, linkFor, listRows, parseFilters, scenario, summarize, wasteRate, type Dataset, type Fact } from "../../lib/pankhamhom/model";
+import { branchTableKind, filterParams, linkFor, listRows, parseFilters, summarize, wastePilots, wasteRate, type Dataset, type Fact } from "../../lib/pankhamhom/model";
 
 const data: Dataset = {
   source:"synthetic-test.xlsx",sha256:"test",period:["2025-08-01","2025-08-08"],sheets:{},sourceTotals:{},duplicateKeys:{},reasons:{},wasteUnits:{},
@@ -49,10 +49,53 @@ describe("Pankhamhom source analysis",()=>{
     expect(filterParams(f)).toMatchObject({q:"801",sort:"sale",order:"asc",start:"2025-08-01"});
     expect(filterParams(f)).not.toHaveProperty("page");expect(linkFor(f,{view:"products"})).toContain("view=products");
   });
-  it("calculates scenario in integer satang with explicit boundaries",()=>{
-    expect(scenario(47071600,15)).toEqual({avoided:7060740,remaining:40010860});
-    expect(scenario(101,50).avoided).toBe(51);expect(scenario(100,0).avoided).toBe(0);
-    expect(()=>scenario(100,101)).toThrow();expect(()=>scenario(100,1.5)).toThrow();expect(()=>scenario(-1,15)).toThrow();
+  it("drills from branch to category rows and then to products within the same date and branch", () => {
+    const dataset: Dataset = { ...data, rows: [...data.rows, ["2025-08-01", "801", "B", 1, 2500, 1, 1700, null, null]] };
+    const query = { view: "branches", start: "2025-08-01", end: "2025-08-01" };
+    const branches = parseFilters(query, dataset);
+    expect(branchTableKind(branches)).toBe("branches");
+    const categoryFilters = parseFilters({ ...query, branch: "801" }, dataset);
+    expect(branchTableKind(categoryFilters)).toBe("categories");
+    const summary = summarize(dataset, categoryFilters);
+    expect(listRows(summary.categories, { ...categoryFilters, q: "OTHER" }).rows).toMatchObject([
+      { id: "OTHER", sale: 2500, waste: 1700 },
+    ]);
+    expect(listRows(summary.categories, { ...categoryFilters, sort: "waste", order: "asc" }).rows.map(row => row.id)).toEqual(["TEST", "OTHER"]);
+    const productFilters = parseFilters({ ...query, branch: "801", category: "OTHER" }, dataset);
+    expect(branchTableKind(productFilters)).toBe("products");
+    expect(summarize(dataset, productFilters).products).toMatchObject([{ id: "B", sale: 2500, waste: 1700 }]);
+  });
+  it("compares high-waste days against an observed rate and distinguishes peak from full intervention", () => {
+    const dataset: Dataset = { ...data, rows: [
+      ["2025-08-01", "801", "A", null, 10000, null, 500, null, null],
+      ["2025-08-02", "801", "A", null, 10000, null, 1000, null, null],
+      ["2025-08-03", "801", "A", null, 20000, null, 2000, null, null],
+      ["2025-08-04", "801", "A", null, 10000, null, 4000, null, null],
+      ["2025-08-05", "801", "A", null, 10000, null, 6000, null, null],
+      ["2025-08-06", "801", "A", null, 10000, null, null, null, null],
+      ["2025-08-07", "801", "A", null, null, null, 3000, null, null],
+      ["2025-08-08", "801", "A", null, 10000, null, -100, null, null],
+      ["2025-08-01", "801", "B", null, 10000, null, 9000, null, null],
+      ["2025-08-01", "802", "A", null, 10000, null, 9000, null, null],
+    ] };
+    expect(wastePilots(dataset, parseFilters({}, dataset))).toEqual([{
+      branch: "801", category: "TEST", sale: 60000, waste: 13500, referenceRate: 10,
+      observedDays: 5, highDays: 2, peakAvoided: 5000, allAvoided: 8000,
+    }]);
+    expect(wastePilots(dataset, parseFilters({ branch: "802" }, dataset))).toEqual([]);
+    expect(wastePilots(dataset, parseFilters({ category: "OTHER" }, dataset))).toEqual([]);
+    expect(wastePilots(dataset, parseFilters({ start: "2025-08-04" }, dataset))).toEqual([]);
+  });
+  it("rounds the daily target in satang and leaves zero or already-low waste days alone", () => {
+    const dataset: Dataset = { ...data, rows: [
+      ["2025-08-01", "801", "A", null, 3, null, 0, null, null],
+      ["2025-08-02", "801", "A", null, 4, null, 1, null, null],
+      ["2025-08-03", "801", "A", null, 2, null, 1, null, null],
+      ["2025-08-04", "801", "A", null, 3, null, 3, null, null],
+    ] };
+    expect(wastePilots(dataset, parseFilters({}, dataset))).toMatchObject([
+      { referenceRate: 50, observedDays: 4, highDays: 1, peakAvoided: 1, allAvoided: 1 },
+    ]);
   });
 });
 describe.skipIf(!existsSync(".data/pankhamhom.json"))("local source reconciliation",()=>{

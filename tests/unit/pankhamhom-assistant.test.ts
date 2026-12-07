@@ -68,6 +68,17 @@ describe("Pankhamhom workspace assistant", () => {
     expect(buildWorkspaceContext(data, account, { view: "connections" })).not.toHaveProperty("totals");
   });
 
+  it("uses category and product drilldown rows from the authorized branch", () => {
+    expect(buildWorkspaceContext(data, account, { view: "branches", branch: "01" })).toMatchObject({
+      table: { matches: 2, rows: [{ id: "SB" }, { id: "CK" }] },
+    });
+    const detail = buildWorkspaceContext(data, account, { view: "branches", branch: "01", category: "CK", item: "B" });
+    expect(detail).toMatchObject({ table: { matches: 1, rows: [{ id: "B" }] }, selectedProduct: { id: "B" } });
+    const forged = buildWorkspaceContext(data, account, { view: "branches", branch: "02", category: "CK", item: "C" });
+    expect(forged).not.toHaveProperty("selectedProduct");
+    expect(JSON.stringify(forged)).not.toContain("Unassigned branch only");
+  });
+
   it("rejects unauthenticated, out-of-scope, and invalid requests before provider calls", async () => {
     vi.mocked(currentPkhAccount).mockResolvedValueOnce(null);
     await expect(askPankhamhomAssistant({ view: "overview" }, "สรุป", [])).resolves.toEqual({ status: 401 });
